@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b4f8a">
 <title>Gestão de Diárias</title>
-<meta name="claude:search" content="Aplicativo de celular para controle financeiro e de diárias de funcionários: registra vendas de materiais, cheques depositados com status, dias trabalhados inteiros ou meia diária, vales e dívidas, e calcula o valor líquido a pagar. Tem painel com total recebido, total a pagar e saldo, extrato unificado com filtros, navegação inferior e relatório do funcionário para WhatsApp ou PDF. Parece um app de folha de pagamento ou livro-caixa simples.">
+<meta name="claude:search" content="Aplicativo de celular para controle financeiro e de diárias de funcionários: registra vendas de materiais, cheques depositados com status, dias trabalhados inteiros ou meia diária, vales e dívidas, e calcula o valor líquido a pagar. Tem painel com total recebido, total a pagar e saldo, extrato unificado com filtros, navegação inferior e relatório do funcionário para WhatsApp ou PDF. Parece um app de folha de pagamento ou livro-caixa simples. Abre com senha ou PIN, e os dados ficam criptografados no aparelho.">
 <style>
 /* =====================================================================
    ESTILO — mobile-first, com tema claro e escuro
@@ -155,6 +155,27 @@ h2:first-child{margin-top:4px}
 .rep .total td{font-weight:800;font-size:16px;border-top:2px solid var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--bot) + 90px);transform:translateX(-50%);background:#10131a;color:#fff;padding:12px 18px;border-radius:12px;z-index:90;font-size:15px;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast.err{background:#c1121f}
+/* tela de login */
+#lock{position:fixed;inset:0;z-index:50;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;padding:calc(var(--top) + 24px) 22px calc(var(--bot) + 24px);overflow:auto}
+#lock[hidden]{display:none}
+body.travado>.top,body.travado>main,body.travado>.nav,body.travado>.fab{display:none!important}
+.lock-box{width:100%;max-width:380px}
+.lock-ic{width:64px;height:64px;border-radius:20px;background:rgba(255,255,255,.14);display:grid;place-items:center;margin-bottom:18px}
+.lock-ic svg{width:34px;height:34px}
+.lock-box h1{font-size:30px;line-height:1.1;margin:0 0 6px}
+.lock-box p{margin:0 0 20px;opacity:.9}
+.lock-box label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.lk-row{display:flex;gap:8px}
+.lk-row input{flex:1;min-height:56px;border-radius:14px;border:0;padding:12px 16px;font-size:22px;letter-spacing:3px;background:#fff;color:#10131a}
+.lk-row input:focus{outline:3px solid #9cc7ef}
+.lk-kb{flex:none;width:64px;border-radius:14px;border:1px solid rgba(255,255,255,.4);background:none;color:#fff;font-weight:700;cursor:pointer}
+.lk-show{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;min-height:44px}
+.lk-show input{width:20px;height:20px}
+.lk-err{background:#fff;color:#c1121f;border-radius:12px;padding:10px 12px;margin-top:12px;font-weight:600}
+.lk-btn{width:100%;min-height:56px;margin-top:18px;border:0;border-radius:14px;background:#fff;color:#0b4f8a;font-weight:800;font-size:17px;cursor:pointer}
+.lk-btn[disabled]{opacity:.6}
+.lk-link{width:100%;min-height:48px;margin-top:8px;border:0;background:none;color:#fff;text-decoration:underline;cursor:pointer}
+.lk-info{font-size:13.5px;opacity:.9;margin-top:14px;background:rgba(255,255,255,.1);border-radius:12px;padding:10px 12px}
 #printRoot{display:none}
 @media print{
   body{background:#fff;color:#000}
@@ -178,6 +199,7 @@ h2:first-child{margin-top:4px}
 </div></main>
 <button class="fab" id="fab" aria-label="Adicionar" hidden></button>
 <nav class="nav" id="nav"></nav>
+<div id="lock" hidden></div>
 <div id="sheets"></div>
 <div id="printRoot"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -256,12 +278,65 @@ const StorageAdapter = (() => {
   return {
     persistente: !!ls,
     read(k) { try { const r = ls ? ls.getItem(k) : mem[k]; return r ? JSON.parse(r) : null; } catch (e) { return null; } },
-    write(k, v) { const r = JSON.stringify(v); if (ls) ls.setItem(k, r); else mem[k] = r; }
+    write(k, v) { const r = JSON.stringify(v); if (ls) ls.setItem(k, r); else mem[k] = r; },
+    remove(k) { if (ls) ls.removeItem(k); else delete mem[k]; }
+  };
+})();
+
+/* ---------------------------------------------------------------------
+   COFRE: guarda os dados CRIPTOGRAFADOS com a senha do usuário.
+   - A chave sai da senha por PBKDF2 (SHA-256, 250 mil rodadas) e nunca é gravada.
+   - Os dados são cifrados com AES-GCM 256 bits a cada gravação.
+   - Sem a senha certa, não há como ler o que está guardado.
+   --------------------------------------------------------------------- */
+const Cofre = (() => {
+  const KEY = 'gestaoDiarias.v1', ITER = 250000;
+  const temCripto = !!(window.crypto && crypto.subtle && window.isSecureContext !== false);
+  const te = new TextEncoder(), td = new TextDecoder();
+  let chave = null, sal = null, fila = Promise.resolve();
+  const paraB64 = buf => { const b = new Uint8Array(buf); let x = ''; for (let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(x); };
+  const deB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  async function derivar(senha, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', te.encode(senha), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter || ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function escrever(texto, k, s) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, te.encode(texto));
+    StorageAdapter.write(KEY, { cofre: 1, versao: 1, iter: ITER, salt: paraB64(s), iv: paraB64(iv), dados: paraB64(ct) });
+  }
+  async function decifrar(senha) {
+    const r = StorageAdapter.read(KEY);
+    if (!r || !r.cofre) throw new Error('Nada guardado.');
+    const s = deB64(r.salt), k = await derivar(senha, s, r.iter);
+    try { return { k, s, obj: JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(r.iv) }, k, deB64(r.dados)))) }; }
+    catch (e) { throw new Error('Senha incorreta.'); }
+  }
+  const erro = e => { console.error(e); toast('Não foi possível salvar no aparelho (armazenamento cheio ou bloqueado). Exporte um backup.', true); };
+  return {
+    temCripto,
+    /** 'novo' (nada guardado) | 'bloqueado' (com senha) | 'semSenha' (dados antigos sem senha) */
+    estado() { const r = StorageAdapter.read(KEY); return !r ? 'novo' : r.cofre ? 'bloqueado' : 'semSenha'; },
+    lerSemSenha: () => { const r = StorageAdapter.read(KEY); return r && !r.cofre ? r : null; },
+    aberto: () => !temCripto || !!chave,
+    /** grava em segundo plano, sempre na ordem em que as mudanças aconteceram */
+    gravar(db) {
+      if (!temCripto) { try { StorageAdapter.write(KEY, db); } catch (e) { erro(e); } return; }
+      if (!chave) return;
+      const texto = JSON.stringify(db), k = chave, s = sal;
+      fila = fila.then(() => escrever(texto, k, s)).catch(erro);
+    },
+    async criar(senha, dados) { const s = crypto.getRandomValues(new Uint8Array(16)), k = await derivar(senha, s); await escrever(JSON.stringify(dados), k, s); sal = s; chave = k; },
+    async abrir(senha) { const r = await decifrar(senha); sal = r.s; chave = r.k; return r.obj; },
+    async conferir(senha) { try { await decifrar(senha); return true; } catch (e) { return false; } },
+    async trocar(nova, dados) { await fila.catch(() => {}); await this.criar(nova, dados); },
+    async bloquear() { await fila.catch(() => {}); chave = null; sal = null; },
+    apagar() { chave = null; sal = null; StorageAdapter.remove(KEY); }
   };
 })();
 
 const Repo = (() => {
-  const KEY = 'gestaoDiarias.v1', VERSAO = 1;
+  const VERSAO = 1;
   const COLS = ['funcionarios', 'vendas', 'cheques', 'diarias', 'descontos', 'pagamentos'];
   const vazio = () => { const o = { versao: VERSAO, meta: {} }; COLS.forEach(c => o[c] = []); return o; };
   const normalizar = d => {
@@ -270,9 +345,9 @@ const Repo = (() => {
     COLS.forEach(c => { if (Array.isArray(d[c])) e[c] = d[c].filter(x => x && x.id); });
     return e;
   };
-  let db = normalizar(StorageAdapter.read(KEY));
+  let db = vazio(); // só é preenchido depois que a senha abre o cofre
   let tx = 0, exemplo = false;
-  const salvar = () => { if (tx) return; try { StorageAdapter.write(KEY, db); } catch (e) { throw new Error('Não foi possível salvar (armazenamento cheio ou bloqueado). Exporte um backup.'); } };
+  const salvar = () => { if (!tx) Cofre.gravar(db); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const col = c => { if (!COLS.includes(c)) throw new Error('Coleção inválida'); return db[c]; };
   return {
@@ -294,9 +369,12 @@ const Repo = (() => {
       const n = normalizar(d);
       const datas = [db.meta.ultimoBackup, n.meta.ultimoBackup, json.exportadoEm].filter(Boolean).sort();
       if (datas.length) n.meta.ultimoBackup = datas[datas.length - 1];
-      const old = db; db = n; try { salvar(); } catch (e) { db = old; throw e; }
+      db = n; salvar();
     },
-    limpar() { const m = db.meta; db = vazio(); db.meta = m; salvar(); }
+    limpar() { const m = db.meta; db = vazio(); db.meta = m; salvar(); },
+    abrir(d) { db = normalizar(d); },
+    fechar() { db = vazio(); },
+    dados: () => db
   };
 })();
 
@@ -465,6 +543,7 @@ const ICON = {
   minus: '<path d="M5 12h14"/>',
   share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M7 8l5-5 5 5"/>',
   chk: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 14h6M6 10.5h3"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
   box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9"/>'
 };
 const ic = (n, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
@@ -519,7 +598,7 @@ function form({ title, fields, values = {}, actions, onChange }) {
     else if (f.type === 'seg') c = `<input type="hidden" name="${f.name}"><div class="seg" role="radiogroup">${f.options.map(([v, l, sub]) => `<button type="button" role="radio" data-seg="${esc(v)}">${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
     else if (f.type === 'money') c = `<input name="${f.name}" id="f-${f.name}" inputmode="decimal" autocomplete="off" placeholder="0,00" class="money">`;
     else if (f.type === 'date') c = `<input type="date" name="${f.name}" id="f-${f.name}">`;
-    else c = `<input name="${f.name}" id="f-${f.name}" type="${f.type === 'tel' ? 'tel' : 'text'}" autocomplete="off" placeholder="${esc(f.ph || '')}">`;
+    else c = `<input name="${f.name}" id="f-${f.name}" type="${f.type === 'tel' ? 'tel' : f.type === 'password' ? 'password' : 'text'}" autocomplete="${f.type === 'password' ? 'new-password' : 'off'}" placeholder="${esc(f.ph || '')}">`;
     return `<div class="field" data-f="${f.name}"><label for="f-${f.name}">${esc(f.label)}${req}</label>${c}${f.help ? `<div class="help">${f.help}</div>` : ''}</div>`;
   };
   // agrupa campos "half" lado a lado
@@ -790,11 +869,17 @@ function vAjustes() {
   const ult = Repo.meta('ultimoBackup');
   const temEx = Repo.COLS.some(c => Repo.list(c).some(x => x.exemplo));
   return `<div class="note">Os dados ficam guardados <b>neste navegador, neste aparelho</b>. Faça backup toda semana e guarde o arquivo (Google Drive, e-mail, WhatsApp).</div>
+  <h2>Segurança</h2>
+  ${Cofre.temCripto ? `<div class="card stack"><div class="small">O app pede a senha ao abrir e bloqueia sozinho depois de 5 minutos fora da tela. Os dados ficam <b>criptografados</b> neste aparelho: sem a senha, ninguém lê.</div>
+    <button class="btn primary" data-act="bloquear">${ic('lock')} Bloquear agora</button>
+    <button class="btn" data-act="trocarSenha">Trocar senha</button>
+    <div class="small muted">Se esquecer a senha, não há como recuperar os dados deste aparelho — só pelo backup.</div></div>`
+  : `<div class="warn"><b>Senha indisponível:</b> este navegador não oferece criptografia (é preciso abrir pelo endereço https). Os dados estão guardados sem senha.</div>`}
   <h2>Backup</h2>
   <div class="card stack"><div>Último backup: <b>${ult ? br(ult.slice(0, 10)) : 'nunca'}</b></div>
     <button class="btn primary" data-act="exportar">Exportar backup (JSON)</button>
     <button class="btn" data-act="importar">Importar backup</button>
-    <div class="small muted">Importar substitui todos os dados atuais pelos do arquivo.</div></div>
+    <div class="small muted">Importar substitui todos os dados atuais pelos do arquivo. O arquivo de backup <b>não</b> é protegido pela senha: guarde-o em lugar seguro.</div></div>
   <h2>Dados de exemplo</h2>
   <div class="card stack"><div class="small">Funcionários, dias, vales, vendas e cheques fictícios para testar. Não mexe nos seus dados.</div>
     <button class="btn" data-act="carregarEx" ${temEx ? 'disabled' : ''}>Carregar dados de exemplo</button>
@@ -1137,10 +1222,11 @@ function apagarExemplo() {
    ===================================================================== */
 function rota() { const h = location.hash.slice(1); if (h.startsWith('func-')) return { v: 'func', id: h.slice(5) }; return { v: TABS.some(t => t[0] === h) ? h : 'inicio' }; }
 function render() {
+  if (!Cofre.aberto()) return;
   const r = rota();
   const tab = r.v === 'func' ? 'equipe' : r.v;
   const titulo = r.v === 'func' ? 'Funcionário' : { inicio: 'Gestão de Diárias', entradas: 'Entradas', equipe: 'Equipe', extrato: 'Extrato', ajustes: 'Ajustes' }[r.v];
-  $('#top').innerHTML = (r.v === 'func' ? `<a class="back" href="#equipe" aria-label="Voltar">${ic('back', 2.4)}</a>` : '') + `<h1>${esc(titulo)}</h1>`;
+  $('#top').innerHTML = (r.v === 'func' ? `<a class="back" href="#equipe" aria-label="Voltar">${ic('back', 2.4)}</a>` : '') + `<h1>${esc(titulo)}</h1>` + (Cofre.temCripto ? `<button class="tact" data-act="bloquear" aria-label="Bloquear o app">${ic('lock')}</button>` : '');
   $('#nav').innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}" class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('');
   const fabs = { inicio: 'menuNovo', entradas: 'menuEntrada', equipe: 'novoDia', func: 'novoDia', extrato: 'menuNovo' };
   const fab = $('#fab'); fab.hidden = !fabs[r.v]; fab.dataset.act = fabs[r.v] || ''; fab.dataset.id = r.id || ''; fab.innerHTML = ic('plus', 2.4);
@@ -1193,6 +1279,18 @@ const ACT = {
     if (Svc.temHistorico(id)) throw new Error('Funcionário com histórico não pode ser excluído. Use “Inativar”.');
     if (await confirmar(`Excluir ${nomeFunc(id)}?`, { ok: 'Excluir', danger: true })) { Repo.remove('funcionarios', id); location.hash = '#equipe'; toast('Funcionário excluído.'); }
   },
+  bloquear,
+  trocarSenha() {
+    form({ title: 'Trocar senha', fields: [
+        { name: 'atual', label: 'Senha atual', type: 'password', required: true },
+        { name: 'nova', label: 'Nova senha', type: 'password', required: true, help: 'Pelo menos 6 caracteres (números, ou letras e números).' },
+        { name: 'conf', label: 'Repita a nova senha', type: 'password', required: true }],
+      actions: [{ label: 'Trocar senha', kind: 'primary', async run(v) {
+        if (!(await Cofre.conferir(v.atual))) throw new Error('Senha atual incorreta.');
+        validarSenha(v.nova, v.conf);
+        await Cofre.trocar(v.nova, Repo.dados()); toast('Senha trocada.');
+      } }] });
+  },
   exportar,
   importar() { $('#importFile').value = ''; $('#importFile').click(); },
   adiarBackup() { Repo.meta('adiarBackup', D.add(D.today(), 1)); render(); },
@@ -1226,7 +1324,104 @@ $('#importFile').addEventListener('change', async e => {
   } catch (x) { toast(x instanceof SyntaxError ? 'Arquivo inválido.' : x.message, true); }
 });
 addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
-render();
+
+/* =====================================================================
+   11. LOGIN (senha / PIN) E BLOQUEIO AUTOMÁTICO
+   ===================================================================== */
+const TECLADO = 'gestaoDiarias.teclado'; // só a preferência de teclado (123 ou ABC), sem nada secreto
+const Login = { falhas: 0, esperaAte: 0 };
+
+function validarSenha(senha, conf) {
+  if (String(senha).length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.');
+  if (senha !== conf) throw new Error('As duas senhas não são iguais.');
+}
+
+function telaLogin(modo, dadosSemSenha) {
+  document.body.classList.add('travado');
+  $('#app').innerHTML = ''; $('#sheets').innerHTML = '';
+  const num = (StorageAdapter.read(TECLADO) ?? true) !== false;
+  const campo = (id, rot, ac) => `<label for="${id}">${rot}</label><div class="lk-row">
+      <input id="${id}" type="password" inputmode="${num ? 'numeric' : 'text'}" autocomplete="${ac}" autocapitalize="off" spellcheck="false">
+      <button type="button" class="lk-kb" data-kb aria-label="Trocar teclado">${num ? 'ABC' : '123'}</button></div>`;
+  const el = $('#lock');
+  el.hidden = false;
+  el.innerHTML = `<form class="lock-box" novalidate>
+    <div class="lock-ic">${ic('lock', 2)}</div>
+    <h1>Gestão de Diárias</h1>
+    ${modo === 'entrar'
+      ? `<p>Digite sua senha para abrir.</p>${campo('lk1', 'Senha ou PIN', 'current-password')}`
+      : `<p>${dadosSemSenha ? 'Crie uma senha para proteger os dados que você já lançou.' : 'Crie uma senha ou PIN para proteger seus dados.'}</p>
+         ${campo('lk1', 'Nova senha ou PIN', 'new-password')}${campo('lk2', 'Repita a senha', 'new-password')}`}
+    <label class="lk-show"><input type="checkbox" data-show> Mostrar senha</label>
+    <div class="lk-err" hidden></div>
+    <button class="lk-btn" type="submit">${modo === 'entrar' ? 'Entrar' : 'Criar senha e entrar'}</button>
+    ${modo === 'entrar' ? '<button type="button" class="lk-link" data-esqueci>Esqueci a senha</button>'
+      : '<div class="lk-info">Use pelo menos <b>6 caracteres</b>. Os dados ficam criptografados com essa senha. <b>Se esquecer, não há como recuperar</b> — só pelo backup. Anote em lugar seguro.</div>'}
+  </form>`;
+  const f = el.querySelector('form'), err = el.querySelector('.lk-err'), bt = el.querySelector('.lk-btn');
+  const inputs = [...el.querySelectorAll('input[type=password],input[id^=lk]')];
+  const mostrarErro = m => { err.hidden = false; err.textContent = m; };
+  setTimeout(() => inputs[0].focus(), 50);
+  el.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => {
+    const agoraNum = inputs[0].inputMode !== 'numeric';
+    inputs.forEach(i => i.inputMode = agoraNum ? 'numeric' : 'text');
+    el.querySelectorAll('[data-kb]').forEach(x => x.textContent = agoraNum ? 'ABC' : '123');
+    try { StorageAdapter.write(TECLADO, agoraNum); } catch (e) {}
+    inputs[0].focus();
+  });
+  el.querySelector('[data-show]').onchange = e => inputs.forEach(i => i.type = e.target.checked ? 'text' : 'password');
+  const esq = el.querySelector('[data-esqueci]');
+  if (esq) esq.onclick = async () => {
+    if (!(await confirmar('Sem a senha não é possível abrir os dados guardados neste aparelho.\n\nVocê pode apagar os dados deste aparelho, criar uma senha nova e depois importar um backup em Ajustes.', { ok: 'Apagar e criar senha nova', danger: true }))) return;
+    form({ title: 'Confirmação final', fields: [{ name: 'c', label: 'Digite APAGAR para confirmar', required: true }],
+      actions: [{ label: 'Apagar dados deste aparelho', kind: 'danger', run(v) { if (v.c !== 'APAGAR') throw new Error('Digite APAGAR em maiúsculas.'); Cofre.apagar(); Repo.fechar(); telaLogin('criar'); } }] });
+  };
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); err.hidden = true;
+    const senha = inputs[0].value;
+    try {
+      if (modo === 'entrar') {
+        if (Date.now() < Login.esperaAte) throw new Error(`Muitas tentativas. Aguarde ${Math.ceil((Login.esperaAte - Date.now()) / 1000)} segundos.`);
+        if (!senha) throw new Error('Digite a senha.');
+        bt.disabled = true; bt.textContent = 'Abrindo…';
+        let dados;
+        try { dados = await Cofre.abrir(senha); }
+        catch (x) {
+          Login.falhas++;
+          if (Login.falhas >= 5) Login.esperaAte = Date.now() + 30000 * (Login.falhas - 4);
+          throw x;
+        }
+        Login.falhas = 0; Repo.abrir(dados);
+      } else {
+        validarSenha(senha, inputs[1].value);
+        bt.disabled = true; bt.textContent = 'Protegendo os dados…';
+        Repo.abrir(dadosSemSenha);
+        await Cofre.criar(senha, Repo.dados());
+      }
+      el.hidden = true; el.innerHTML = ''; document.body.classList.remove('travado');
+      render();
+    } catch (x) {
+      bt.disabled = false; bt.textContent = modo === 'entrar' ? 'Entrar' : 'Criar senha e entrar';
+      mostrarErro(x.message || String(x)); inputs[0].select();
+    }
+  });
+}
+
+async function bloquear() {
+  if (!Cofre.temCripto) return;
+  await Cofre.bloquear(); Repo.fechar(); telaLogin('entrar');
+}
+
+/* bloqueia sozinho depois de 5 minutos com o app fora da tela */
+let saiuEm = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saiuEm = Date.now();
+  else if (saiuEm && Cofre.temCripto && Cofre.aberto() && Date.now() - saiuEm > 5 * 60 * 1000) bloquear();
+});
+
+/* início */
+if (!Cofre.temCripto) { Repo.abrir(Cofre.lerSemSenha()); render(); }
+else { const st = Cofre.estado(); if (st === 'bloqueado') telaLogin('entrar'); else telaLogin('criar', st === 'semSenha' ? Cofre.lerSemSenha() : null); }
 }
 </script>
 </body>
