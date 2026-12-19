@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b4f8a">
+<title>Gestão de Diárias</title>
+<meta name="claude:search" content="Aplicativo de celular para controle financeiro e de diárias de funcionários: registra vendas de materiais, cheques depositados com status, dias trabalhados inteiros ou meia diária, vales e dívidas, e calcula o valor líquido a pagar. Tem painel com total recebido, total a pagar e saldo, extrato unificado com filtros, navegação inferior e relatório do funcionário para WhatsApp ou PDF. Parece um app de folha de pagamento ou livro-caixa simples.">
+<style>
+/* =====================================================================
+   ESTILO — mobile-first, com tema claro e escuro
+   ===================================================================== */
+:root{color-scheme:light;--bg:#ffffff;--surface:#f5f6f8;--card:#ffffff;--ink:#10131a;--muted:#5b6270;--line:#e3e6eb;--brand:#0b4f8a;--brand-soft:#e6f0f9;--red:#c1121f;--red-soft:#fdecee;--green:#17703f;--green-soft:#e7f5ec;--amber:#8a5a00;--amber-soft:#fdf3dc;--brand-ink:#ffffff;--nav-h:64px;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1217;--surface:#181c24;--card:#1b2029;--ink:#eef1f6;--muted:#9aa3b2;--line:#2a303b;--brand:#5aa2e6;--brand-soft:#16263a;--red:#ff6b74;--red-soft:#3a1a1e;--green:#4fd08a;--green-soft:#14301f;--amber:#f2c15b;--amber-soft:#33290f;}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1217;--surface:#181c24;--card:#1b2029;--ink:#eef1f6;--muted:#9aa3b2;--line:#2a303b;--brand:#5aa2e6;--brand-soft:#16263a;--red:#ff6b74;--red-soft:#3a1a1e;--green:#4fd08a;--green-soft:#14301f;--amber:#f2c15b;--amber-soft:#33290f;}
+:root[data-theme=light]{color-scheme:light;--bg:#ffffff;--surface:#f5f6f8;--card:#ffffff;--ink:#10131a;--muted:#5b6270;--line:#e3e6eb;--brand:#0b4f8a;--brand-soft:#e6f0f9;--red:#c1121f;--red-soft:#fdecee;--green:#17703f;--green-soft:#e7f5ec;--amber:#8a5a00;--amber-soft:#fdf3dc;}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--surface);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--brand)}
+.muted{color:var(--muted)} .small{font-size:13px}
+.pos{color:var(--green)} .neg{color:var(--red)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* barra superior */
+.top{position:sticky;top:0;z-index:20;background:var(--brand);color:var(--brand-ink);padding:calc(var(--top) + 10px) 16px 12px;display:flex;align-items:center;gap:10px;min-height:56px}
+.top h1{font-size:19px;margin:0;flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .back,.top .tact{background:none;border:0;color:inherit;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:none}
+.top .back:active,.top .tact:active{background:rgba(255,255,255,.15)}
+.top svg{width:24px;height:24px}
+
+/* conteúdo */
+main{max-width:720px;margin:0 auto;padding:14px 14px calc(var(--nav-h) + var(--bot) + 90px)}
+h2{font-size:15px;margin:22px 2px 8px;color:var(--muted);font-weight:600}
+h2:first-child{margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.stack>*+*{margin-top:10px}
+
+/* indicadores do painel */
+.hero{background:var(--brand);color:#fff;border-radius:20px;padding:18px;border:0}
+.hero .lbl{font-size:13px;opacity:.85}
+.hero .big{font-size:34px;font-weight:800;line-height:1.1;margin:4px 0 10px;font-variant-numeric:tabular-nums}
+.hero .row{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-top:1px solid rgba(255,255,255,.18)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.kpi .lbl{font-size:13px;color:var(--muted);font-weight:600}
+.kpi .val{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+/* segmentos / filtros */
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:10px 6px;min-height:44px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--brand);color:#fff}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips select{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 12px;font-size:15px;min-height:42px}
+
+/* listas */
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-bottom:1px solid var(--line);width:100%;background:none;text-align:left;cursor:pointer;min-height:60px}
+.item:last-child{border-bottom:0}
+.item:active{background:var(--surface)}
+.item .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;font-weight:800;font-size:13px}
+.item .ico svg{width:22px;height:22px}
+.item .mid{flex:1}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .r{text-align:right;flex:none}
+.item .v{font-weight:700;font-variant-numeric:tabular-nums}
+.i-in{background:var(--green-soft);color:var(--green)}
+.i-out{background:var(--red-soft);color:var(--red)}
+.i-neu{background:var(--brand-soft);color:var(--brand)}
+.i-warn{background:var(--amber-soft);color:var(--amber)}
+.empty{padding:26px 16px;text-align:center;color:var(--muted)}
+
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.b-green{background:var(--green-soft);color:var(--green)}
+.b-red{background:var(--red-soft);color:var(--red)}
+.b-amber{background:var(--amber-soft);color:var(--amber)}
+.b-blue{background:var(--brand-soft);color:var(--brand)}
+.b-gray{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
+
+/* botões */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:16px;cursor:pointer;padding:10px 14px;text-decoration:none;color:var(--ink)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+.btn.wa{background:#128c4a;border-color:#128c4a;color:#fff}
+.btn svg{width:22px;height:22px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 .btn{min-height:64px;flex-direction:column;gap:2px;font-size:14.5px}
+
+/* resumo do funcionário */
+.calc .ln{display:flex;justify-content:space-between;padding:6px 0;font-variant-numeric:tabular-nums}
+.calc .ln+.ln{border-top:1px dashed var(--line)}
+.calc .tot{font-size:22px;font-weight:800;border-top:2px solid var(--ink)!important;margin-top:4px;padding-top:10px}
+
+/* aviso */
+.note{background:var(--brand-soft);color:var(--ink);border-radius:14px;padding:12px 14px;font-size:14px}
+.warn{background:var(--amber-soft);color:var(--ink);border-radius:14px;padding:12px 14px;font-size:14px}
+.warn b{color:var(--amber)}
+
+/* navegação inferior */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:var(--bot);height:calc(var(--nav-h) + var(--bot))}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--muted);font-size:11.5px;font-weight:600}
+.nav a svg{width:24px;height:24px}
+.nav a.on{color:var(--brand)}
+.nav a.on svg{transform:translateY(-1px)}
+.fab{position:fixed;right:18px;bottom:calc(var(--nav-h) + var(--bot) + 16px);z-index:25;width:60px;height:60px;border-radius:20px;border:0;background:var(--brand);color:#fff;box-shadow:0 6px 18px rgba(11,79,138,.4);display:grid;place-items:center;cursor:pointer}
+.fab svg{width:30px;height:30px}
+@media(min-width:760px){.fab{right:calc(50% - 360px + 18px)}}
+
+/* folha inferior (bottom sheet) */
+.back-drop{position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.5);display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;animation:up .2s ease-out;padding-bottom:var(--bot)}
+.sheet-h{display:flex;align-items:center;gap:8px;padding:10px 16px 8px;border-bottom:1px solid var(--line)}
+.sheet-h::before{content:"";position:absolute}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
+.sheet-h h3{flex:1;margin:0;font-size:18px}
+.sheet-x{width:44px;height:44px;border:0;background:var(--surface);border-radius:50%;font-size:22px;cursor:pointer;color:var(--muted)}
+.sheet-b{padding:14px 16px;overflow:auto;flex:1}
+.sheet-f{padding:10px 16px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet,.back-drop{animation:none}}
+
+/* formulários */
+.field{margin-bottom:14px}
+.field>label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.field .req{color:var(--red)}
+.field input,.field select,.field textarea{width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+.field textarea{min-height:76px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus,.btn:focus-visible,.item:focus-visible,.seg button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:1px}
+.field .help{font-size:13px;color:var(--muted);margin-top:5px}
+.field.inv input,.field.inv select{border-color:var(--red)}
+.field .seg button{min-height:56px;font-size:15px}
+.field .seg button small{display:block;font-weight:500;font-size:12px;opacity:.85}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.form-error{background:var(--red-soft);color:var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.preview{background:var(--surface);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
+.dl dt{color:var(--muted)} .dl dd{margin:0;text-align:right;font-weight:600}
+.team-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.team-row .nm{flex:1;font-weight:600}
+.team-row .seg{width:200px;flex:none}
+.team-row .seg button{min-height:42px;padding:6px 4px;font-size:13.5px}
+
+/* relatório */
+.rep h4{margin:16px 0 6px;font-size:15px}
+.rep table{width:100%;border-collapse:collapse;font-size:14px}
+.rep td,.rep th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.rep th{font-size:12.5px;color:var(--muted)}
+.rep .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rep .total td{font-weight:800;font-size:16px;border-top:2px solid var(--ink)}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--bot) + 90px);transform:translateX(-50%);background:#10131a;color:#fff;padding:12px 18px;border-radius:12px;z-index:90;font-size:15px;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast.err{background:#c1121f}
+#printRoot{display:none}
+@media print{
+  body{background:#fff;color:#000}
+  body>*:not(#printRoot){display:none!important}
+  #printRoot{display:block;font-size:12.5px}
+  @page{margin:14mm}
+}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main id="app"><div style="max-width:520px;margin:24px auto;padding:18px;border-radius:14px;background:#fff7e6;color:#4a3300;border:1px solid #f2d49b;font:16px/1.5 system-ui,sans-serif">
+<b style="font-size:18px">O app não abriu nesta tela.</b>
+<p>Você abriu o arquivo numa <b>pré-visualização</b> (Arquivos, WhatsApp, e-mail ou Drive) e ela não roda o sistema.</p>
+<p><b>Como abrir:</b></p>
+<ol style="padding-left:20px;margin:0">
+<li>No celular, use o <b>link do Claude</b> do app, no Safari ou no Chrome; ou</li>
+<li>No computador, dê dois cliques no arquivo <b>.html</b> para abrir no navegador (Chrome, Edge ou Safari).</li>
+</ol>
+<p class="js-off-note" style="margin-bottom:0;font-size:14px">Se o JavaScript estiver desligado no navegador, ligue-o nas configurações.</p>
+</div></main>
+<button class="fab" id="fab" aria-label="Adicionar" hidden></button>
+<nav class="nav" id="nav"></nav>
+<div id="sheets"></div>
+<div id="printRoot"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+{
+/* =====================================================================
+   1. UTILITÁRIOS — dinheiro sempre em CENTAVOS (inteiros), datas locais
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const Money = {
+  /** "1.234,56" | "1500" | "99.90" -> centavos inteiros (NaN se inválido) */
+  parse(input) {
+    let s = String(input == null ? '' : input).trim().replace(/R\$/i, '').replace(/\s/g, '');
+    if (!s) return NaN;
+    let int, dec = '';
+    if (s.includes(',')) { const i = s.lastIndexOf(','); int = s.slice(0, i).replace(/\./g, ''); dec = s.slice(i + 1); }
+    else if (/\.\d{1,2}$/.test(s)) { const i = s.lastIndexOf('.'); int = s.slice(0, i).replace(/\./g, ''); dec = s.slice(i + 1); }
+    else int = s.replace(/\./g, '');
+    if (!/^\d*$/.test(int) || !/^\d*$/.test(dec) || dec.length > 2 || (int === '' && dec === '')) return NaN;
+    return parseInt(int || '0', 10) * 100 + parseInt((dec + '00').slice(0, 2), 10);
+  },
+  /** centavos -> "R$ 1.234,56" */
+  fmt(c) {
+    c = Math.round(c || 0); const neg = c < 0; c = Math.abs(c);
+    return (neg ? '-' : '') + 'R$ ' + String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + String(c % 100).padStart(2, '0');
+  },
+  inp(c) { return c == null || isNaN(c) ? '' : Money.fmt(c).replace('R$ ', ''); },
+  /** diária × fração (1 ou 0,5) — resultado inteiro */
+  times(c, q) { return Math.round(c * Number(q)); },
+  sum(a, k = 'valor') { return a.reduce((t, x) => t + (Math.round(x[k]) || 0), 0); }
+};
+
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const D = {
+  ymd(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; },
+  of(dt) { return D.ymd(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()); },
+  today() { return D.of(new Date()); },
+  /** "AAAA-MM-DD" -> Date LOCAL (nunca new Date(string), que usa UTC) */
+  date(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); },
+  br(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; },
+  wd(iso) { return DIAS[D.date(iso).getDay()]; },
+  add(iso, n) { const dt = D.date(iso); dt.setDate(dt.getDate() + n); return D.of(dt); },
+  diff(a, b) { return Math.round((D.date(b) - D.date(a)) / 864e5); },
+  valid(iso) { return /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && D.of(D.date(iso)) === iso; },
+  now() { const d = new Date(); return `${D.br(D.of(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+};
+const br = D.br;
+const inRange = (d, ini, fim) => !!d && (!ini || d >= ini) && (!fim || d <= fim);
+const desc = k => (a, b) => (b[k] || '').localeCompare(a[k] || '') || (b.criadoEm || '').localeCompare(a.criadoEm || '');
+const fracLabel = q => Number(q) === 0.5 ? 'Meia' : 'Inteira';
+const diaLabel = q => Number(q) === 0.5 ? 'Meia diária' : 'Diária inteira';
+const qtdFmt = q => String(q).replace('.', ',');
+
+/** Períodos do filtro rápido */
+function periodo(p) {
+  const t = D.today();
+  if (p === 'semana') { const wd = (D.date(t).getDay() + 6) % 7; const ini = D.add(t, -wd); return [ini, D.add(ini, 6), 'Esta semana']; }
+  if (p === 'mes') { const [y, m] = t.split('-').map(Number); return [t.slice(0, 8) + '01', D.of(new Date(y, m, 0)), 'Mês atual']; }
+  return [null, null, 'Tudo'];
+}
+
+/* =====================================================================
+   2. CAMADA DE DADOS
+   Todo acesso aos dados passa por Repo. Para usar um banco de dados,
+   basta reescrever StorageAdapter/Repo mantendo a mesma interface
+   (list, get, insert, update, remove, transaction, meta, export/import).
+   ===================================================================== */
+const StorageAdapter = (() => {
+  let ls = null;
+  try { ls = window.localStorage; ls.setItem('__t', '1'); ls.removeItem('__t'); } catch (e) { ls = null; }
+  const mem = {};
+  return {
+    persistente: !!ls,
+    read(k) { try { const r = ls ? ls.getItem(k) : mem[k]; return r ? JSON.parse(r) : null; } catch (e) { return null; } },
+    write(k, v) { const r = JSON.stringify(v); if (ls) ls.setItem(k, r); else mem[k] = r; }
+  };
+})();
+
+const Repo = (() => {
+  const KEY = 'gestaoDiarias.v1', VERSAO = 1;
+  const COLS = ['funcionarios', 'vendas', 'cheques', 'diarias', 'descontos', 'pagamentos'];
+  const vazio = () => { const o = { versao: VERSAO, meta: {} }; COLS.forEach(c => o[c] = []); return o; };
+  const normalizar = d => {
+    const e = vazio(); if (!d || typeof d !== 'object') return e;
+    e.meta = d.meta && typeof d.meta === 'object' ? d.meta : {};
+    COLS.forEach(c => { if (Array.isArray(d[c])) e[c] = d[c].filter(x => x && x.id); });
+    return e;
+  };
+  let db = normalizar(StorageAdapter.read(KEY));
+  let tx = 0, exemplo = false;
+  const salvar = () => { if (tx) return; try { StorageAdapter.write(KEY, db); } catch (e) { throw new Error('Não foi possível salvar (armazenamento cheio ou bloqueado). Exporte um backup.'); } };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const col = c => { if (!COLS.includes(c)) throw new Error('Coleção inválida'); return db[c]; };
+  return {
+    COLS,
+    list: c => col(c).map(x => ({ ...x })),
+    get: (c, id) => { const r = id && col(c).find(x => x.id === id); return r ? { ...r } : null; },
+    insert(c, o) { const r = { ...o, id: uid(), criadoEm: new Date().toISOString() }; if (exemplo) r.exemplo = true; col(c).push(r); salvar(); return { ...r }; },
+    update(c, id, p) { const a = col(c), i = a.findIndex(x => x.id === id); if (i < 0) throw new Error('Registro não encontrado.'); a[i] = { ...a[i], ...p, id }; salvar(); return { ...a[i] }; },
+    remove(c, id) { db[c] = col(c).filter(x => x.id !== id); salvar(); },
+    /** várias operações de uma vez: ou grava tudo, ou nada */
+    transaction(fn) { const snap = JSON.stringify(db); tx++; try { const r = fn(); tx--; salvar(); return r; } catch (e) { tx--; db = JSON.parse(snap); throw e; } },
+    comoExemplo(fn) { exemplo = true; try { return fn(); } finally { exemplo = false; } },
+    meta: (k, v) => { if (v === undefined) return db.meta[k]; db.meta[k] = v; salvar(); },
+    total: () => COLS.reduce((t, c) => t + db[c].length, 0),
+    exportar: () => ({ app: 'gestao-diarias', versao: VERSAO, exportadoEm: new Date().toISOString(), dados: JSON.parse(JSON.stringify(db)) }),
+    importar(json) {
+      const d = json && json.app === 'gestao-diarias' ? json.dados : json;
+      if (!d || !COLS.some(c => Array.isArray(d[c]))) throw new Error('Arquivo não reconhecido como backup deste app.');
+      const n = normalizar(d);
+      const datas = [db.meta.ultimoBackup, n.meta.ultimoBackup, json.exportadoEm].filter(Boolean).sort();
+      if (datas.length) n.meta.ultimoBackup = datas[datas.length - 1];
+      const old = db; db = n; try { salvar(); } catch (e) { db = old; throw e; }
+    },
+    limpar() { const m = db.meta; db = vazio(); db.meta = m; salvar(); }
+  };
+})();
+
+/* =====================================================================
+   3. REGRAS DE NEGÓCIO
+   ===================================================================== */
+const FORMAS = ['PIX', 'Dinheiro', 'Transferência', 'Cartão de débito', 'Cartão de crédito', 'Boleto', 'Cheque'];
+const FORMAS_PGTO = ['PIX', 'Dinheiro', 'Transferência', 'Cheque'];
+const ST_CHEQUE = { pendente: 'Aguardando compensação', compensado: 'Compensado', devolvido: 'Devolvido' };
+const ST_CHEQUE_CURTO = { pendente: 'Aguardando', compensado: 'Compensado', devolvido: 'Devolvido' };
+const ST_CHEQUE_B = { pendente: 'b-amber', compensado: 'b-green', devolvido: 'b-red' };
+const TIPO_DESC = { vale: 'Vale', divida: 'Dívida', saldo: 'Saldo anterior' };
+const nomeFunc = id => (Repo.get('funcionarios', id) || { nome: '(removido)' }).nome;
+const pagoEm = item => { const p = item.pagamentoId && Repo.get('pagamentos', item.pagamentoId); return p ? p.data : null; };
+
+const Svc = {
+  /** Venda de materiais. Se a forma for Cheque, cria UM cheque vinculado;
+      a venda não conta sozinha — só o cheque, quando compensado. */
+  salvarVenda(v, id) {
+    return Repo.transaction(() => {
+      const base = { material: v.material, quantidade: v.quantidade || '', cliente: v.cliente || '', valor: v.valor, data: v.data, forma: v.forma, obs: v.obs || '' };
+      const ch = id ? Repo.list('cheques').find(c => c.vendaId === id) : null;
+      if (ch && ch.status === 'compensado' && (base.forma !== 'Cheque' || base.valor !== Repo.get('vendas', id).valor))
+        throw new Error('O cheque desta venda já foi compensado. Volte o cheque para "Aguardando" antes de mudar valor ou forma de pagamento.');
+      const venda = id ? Repo.update('vendas', id, base) : Repo.insert('vendas', base);
+      if (base.forma === 'Cheque') {
+        const dados = { vendaId: venda.id, valor: base.valor, emitente: v.chEmitente || base.cliente, banco: v.chBanco || '', numero: v.chNumero || '', dataDeposito: v.chDeposito || base.data, bomPara: v.chBomPara || null };
+        if (ch) Repo.update('cheques', ch.id, dados); else Repo.insert('cheques', { ...dados, status: 'pendente', dataCompensacao: null, obs: '' });
+      } else if (ch) Repo.remove('cheques', ch.id);
+      return venda;
+    });
+  },
+  excluirVenda(id) { Repo.transaction(() => { Repo.list('cheques').filter(c => c.vendaId === id).forEach(c => Repo.remove('cheques', c.id)); Repo.remove('vendas', id); }); },
+
+  salvarCheque(v, id) {
+    const dados = { emitente: v.emitente, banco: v.banco || '', numero: v.numero || '', valor: v.valor, dataDeposito: v.dataDeposito, bomPara: v.bomPara || null, obs: v.obs || '' };
+    if (id) {
+      const a = Repo.get('cheques', id);
+      if (a.status === 'compensado' && a.valor !== v.valor) throw new Error('Cheque compensado: volte para "Aguardando" antes de mudar o valor.');
+      return Repo.update('cheques', id, dados);
+    }
+    return Repo.insert('cheques', { ...dados, vendaId: null, status: 'pendente', dataCompensacao: null });
+  },
+  statusCheque(id, status, data) {
+    const p = { status, dataCompensacao: status === 'compensado' ? data : null, dataDevolucao: status === 'devolvido' ? data : null };
+    Repo.update('cheques', id, p);
+  },
+
+  temHistorico: fid => ['diarias', 'descontos', 'pagamentos'].some(c => Repo.list(c).some(x => x.funcionarioId === fid)),
+
+  /** Dia trabalhado. O valor da diária do dia fica gravado no lançamento. */
+  salvarDiaria(v, id) {
+    if (id && Repo.get('diarias', id).pagamentoId) throw new Error('Dia já pago. Exclua o pagamento para corrigir.');
+    const q = Number(v.fracao);
+    if (q !== 1 && q !== 0.5) throw new Error('Escolha dia todo ou meia diária.');
+    const d = { funcionarioId: v.funcionarioId, data: v.data, fracao: q, valorDiaria: v.valorDiaria, valor: Money.times(v.valorDiaria, q), obs: v.obs || '' };
+    return id ? Repo.update('diarias', id, d) : Repo.insert('diarias', { ...d, pagamentoId: null });
+  },
+  /** Vale (saiu do caixa) ou Dívida (só desconta) */
+  salvarDesconto(v, id) {
+    if (id) { const a = Repo.get('descontos', id); if (a.pagamentoId) throw new Error('Já descontado num pagamento. Exclua o pagamento para corrigir.'); if (a.tipo === 'saldo') throw new Error('Saldo anterior é automático.'); }
+    if (!['vale', 'divida'].includes(v.tipo)) throw new Error('Tipo inválido.');
+    const d = { funcionarioId: v.funcionarioId, tipo: v.tipo, descricao: v.descricao || TIPO_DESC[v.tipo], valor: v.valor, data: v.data, obs: v.obs || '' };
+    return id ? Repo.update('descontos', id, d) : Repo.insert('descontos', { ...d, pagamentoId: null });
+  },
+
+  /** Baixa de pagamento: fecha tudo que está em aberto até a data "ate". */
+  pagar(v) {
+    return Repo.transaction(() => {
+      const a = Calc.aberto(v.funcionarioId, v.ate);
+      if (!a.diarias.length && !a.descontos.length) throw new Error('Nada em aberto até esta data.');
+      const p = Repo.insert('pagamentos', {
+        funcionarioId: v.funcionarioId, ate: v.ate, data: v.data, forma: v.forma, obs: v.obs || '',
+        diariaIds: a.diarias.map(x => x.id), descontoIds: a.descontos.map(x => x.id),
+        inteiras: a.inteiras, meias: a.meias, qtd: a.qtd, bruto: a.bruto, descontos: a.desc, liquido: a.liquido, saldoLevado: a.devendo, saldoDescontoId: null
+      });
+      a.diarias.forEach(x => Repo.update('diarias', x.id, { pagamentoId: p.id }));
+      a.descontos.forEach(x => Repo.update('descontos', x.id, { pagamentoId: p.id }));
+      // descontos maiores que o bruto: paga R$ 0,00 e leva a diferença para o próximo pagamento
+      if (a.devendo > 0) {
+        const s = Repo.insert('descontos', { funcionarioId: v.funcionarioId, tipo: 'saldo', descricao: `Saldo do pagamento de ${br(v.data)}`, valor: a.devendo, data: v.ate, origemPagamentoId: p.id, pagamentoId: null, obs: '' });
+        Repo.update('pagamentos', p.id, { saldoDescontoId: s.id });
+      }
+      return Repo.get('pagamentos', p.id);
+    });
+  },
+  /** Excluir pagamento = estorno: os itens voltam a ficar em aberto */
+  excluirPagamento(id) {
+    Repo.transaction(() => {
+      const p = Repo.get('pagamentos', id); if (!p) return;
+      if (p.saldoDescontoId) {
+        const s = Repo.get('descontos', p.saldoDescontoId);
+        if (s && s.pagamentoId) throw new Error(`O saldo deste pagamento já foi descontado no pagamento de ${br(pagoEm(s))}. Exclua aquele primeiro.`);
+        if (s) Repo.remove('descontos', s.id);
+      }
+      (p.diariaIds || []).forEach(i => Repo.get('diarias', i) && Repo.update('diarias', i, { pagamentoId: null }));
+      (p.descontoIds || []).forEach(i => Repo.get('descontos', i) && Repo.update('descontos', i, { pagamentoId: null }));
+      Repo.remove('pagamentos', id);
+    });
+  }
+};
+
+/* =====================================================================
+   4. CÁLCULOS
+   ===================================================================== */
+const Calc = {
+  /** Em aberto do funcionário (opcionalmente só até uma data) */
+  aberto(fid, ate) {
+    const diarias = Repo.list('diarias').filter(x => x.funcionarioId === fid && !x.pagamentoId && (!ate || x.data <= ate)).sort((a, b) => a.data.localeCompare(b.data));
+    const descontos = Repo.list('descontos').filter(x => x.funcionarioId === fid && !x.pagamentoId && (!ate || x.data <= ate)).sort((a, b) => a.data.localeCompare(b.data));
+    const bruto = Money.sum(diarias), d = Money.sum(descontos);
+    const inteiras = diarias.filter(x => x.fracao === 1).length, meias = diarias.filter(x => x.fracao === 0.5).length;
+    return { diarias, descontos, bruto, desc: d, inteiras, meias, qtd: inteiras + meias / 2, liquido: Math.max(0, bruto - d), devendo: Math.max(0, d - bruto) };
+  },
+  aPagar() {
+    return Repo.list('funcionarios').map(f => ({ f, ...Calc.aberto(f.id) })).filter(x => x.diarias.length || x.descontos.length).sort((a, b) => b.liquido - a.liquido);
+  },
+  totais(ini, fim) {
+    const vendas = Money.sum(Repo.list('vendas').filter(v => v.forma !== 'Cheque' && inRange(v.data, ini, fim)));
+    const cheques = Money.sum(Repo.list('cheques').filter(c => c.status === 'compensado' && inRange(c.dataCompensacao, ini, fim)));
+    const vales = Money.sum(Repo.list('descontos').filter(d => d.tipo === 'vale' && inRange(d.data, ini, fim)));
+    const pagamentos = Money.sum(Repo.list('pagamentos').filter(p => inRange(p.data, ini, fim)), 'liquido');
+    const aPagar = Calc.aPagar().reduce((t, x) => t + x.liquido, 0);
+    const recebido = vendas + cheques, pago = vales + pagamentos;
+    return { vendas, cheques, recebido, vales, pagamentos, pago, caixa: recebido - pago, aPagar, saldo: recebido - pago - aPagar };
+  },
+  cheques() {
+    const all = Repo.list('cheques');
+    return { pend: all.filter(c => c.status === 'pendente'), dev: all.filter(c => c.status === 'devolvido') };
+  },
+  /** Extrato unificado: cada lançamento vira um item padronizado */
+  extrato() {
+    const it = [];
+    Repo.list('vendas').forEach(v => {
+      const ch = Repo.list('cheques').find(c => c.vendaId === v.id);
+      it.push({ k: 'venda', id: v.id, data: v.data, t: v.material + (v.quantidade ? ` (${v.quantidade})` : ''), s: (v.cliente || 'Venda de material') + ' · ' + v.forma,
+        valor: v.valor, sinal: v.forma === 'Cheque' ? 0 : 1, forma: v.forma, st: ch ? ch.status : 'recebido', stl: ch ? 'Pago em cheque' : 'Recebido', criadoEm: v.criadoEm });
+    });
+    Repo.list('cheques').forEach(c => it.push({ k: 'cheque', id: c.id, data: c.status === 'compensado' ? c.dataCompensacao : c.dataDeposito, t: 'Cheque ' + (c.emitente || ''),
+      s: [c.banco, c.numero && 'nº ' + c.numero, c.vendaId && 'da venda'].filter(Boolean).join(' · ') || 'Cheque depositado',
+      valor: c.valor, sinal: c.status === 'compensado' ? 1 : 0, forma: 'Cheque', st: c.status, stl: ST_CHEQUE_CURTO[c.status], criadoEm: c.criadoEm }));
+    Repo.list('diarias').forEach(d => it.push({ k: 'diaria', id: d.id, data: d.data, t: `${diaLabel(d.fracao)} — ${nomeFunc(d.funcionarioId)}`, s: `${D.wd(d.data)} · ${Money.fmt(d.valorDiaria)} a diária`,
+      valor: d.valor, sinal: 0, forma: '', st: d.pagamentoId ? 'pago' : 'aberto', stl: d.pagamentoId ? 'Pago' : 'Em aberto', criadoEm: d.criadoEm }));
+    Repo.list('descontos').forEach(d => it.push({ k: d.tipo, id: d.id, data: d.data, t: `${TIPO_DESC[d.tipo]} — ${nomeFunc(d.funcionarioId)}`, s: d.descricao,
+      valor: d.valor, sinal: d.tipo === 'vale' ? -1 : 0, forma: d.tipo === 'vale' ? 'Dinheiro' : '', st: d.pagamentoId ? 'pago' : 'aberto', stl: d.pagamentoId ? 'Descontado' : 'Em aberto', criadoEm: d.criadoEm }));
+    Repo.list('pagamentos').forEach(p => it.push({ k: 'pagamento', id: p.id, data: p.data, t: `Pagamento — ${nomeFunc(p.funcionarioId)}`, s: `${qtdFmt(p.qtd)} diária(s) · ${p.forma}`,
+      valor: p.liquido, sinal: -1, forma: p.forma, st: 'pago', stl: 'Pago', criadoEm: p.criadoEm }));
+    return it.sort(desc('data'));
+  }
+};
+
+/* =====================================================================
+   5. COMPONENTES DE INTERFACE
+   ===================================================================== */
+const ICON = {
+  home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  in: '<path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/>',
+  team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.4.2 4.2 1.8 5 4.6"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="m15 5-7 7 7 7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/>',
+  minus: '<path d="M5 12h14"/>',
+  share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M7 8l5-5 5 5"/>',
+  chk: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 14h6M6 10.5h3"/>',
+  box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9"/>'
+};
+const ic = (n, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+const badge = (t, c) => `<span class="badge ${c}">${esc(t)}</span>`;
+
+function toast(msg, err) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), err ? 4500 : 2400);
+}
+
+/** Folha inferior (bottom sheet) */
+function sheet({ title, body, foot }) {
+  const el = document.createElement('div');
+  el.className = 'back-drop';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>
+    <div class="sheet-h"><h3>${esc(title)}</h3><button class="sheet-x" data-close aria-label="Fechar">×</button></div>
+    <div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ''}</div>`;
+  $('#sheets').appendChild(el);
+  const close = () => { el.remove(); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape' && $('#sheets').lastElementChild === el) close(); };
+  document.addEventListener('keydown', key);
+  el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+  return { el, close };
+}
+
+/** Confirmação (o navegador do artefato não permite confirm()) */
+function confirmar(msg, { ok = 'Confirmar', danger = false } = {}) {
+  return new Promise(res => {
+    const s = sheet({ title: 'Confirmar', body: `<p style="margin:0;white-space:pre-line">${esc(msg)}</p>`,
+      foot: `<button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button><button class="btn" data-close>Cancelar</button>` });
+    let feito = false;
+    s.el.querySelector('[data-ok]').onclick = () => { feito = true; res(true); s.close(); };
+    new MutationObserver((_, o) => { if (!s.el.isConnected) { o.disconnect(); if (!feito) res(false); } }).observe($('#sheets'), { childList: true });
+  });
+}
+
+const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
+
+/**
+ * Formulário genérico em folha inferior.
+ * fields: {name,label,type:text|money|date|select|textarea|seg|html|tel,options,required,show(v),help,render(v),deps,half}
+ * actions: [{label, kind, run(vals, form)}] — run pode retornar false para manter aberto
+ */
+function form({ title, fields, values = {}, actions, onChange }) {
+  const fieldHtml = f => {
+    if (f.type === 'html') return `<div data-f="${f.name}"></div>`;
+    const req = f.required ? ' <span class="req">*</span>' : '';
+    let c;
+    if (f.type === 'select') c = `<select name="${f.name}" id="f-${f.name}">${opts(f.options)}</select>`;
+    else if (f.type === 'textarea') c = `<textarea name="${f.name}" id="f-${f.name}" placeholder="${esc(f.ph || '')}"></textarea>`;
+    else if (f.type === 'seg') c = `<input type="hidden" name="${f.name}"><div class="seg" role="radiogroup">${f.options.map(([v, l, sub]) => `<button type="button" role="radio" data-seg="${esc(v)}">${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
+    else if (f.type === 'money') c = `<input name="${f.name}" id="f-${f.name}" inputmode="decimal" autocomplete="off" placeholder="0,00" class="money">`;
+    else if (f.type === 'date') c = `<input type="date" name="${f.name}" id="f-${f.name}">`;
+    else c = `<input name="${f.name}" id="f-${f.name}" type="${f.type === 'tel' ? 'tel' : 'text'}" autocomplete="off" placeholder="${esc(f.ph || '')}">`;
+    return `<div class="field" data-f="${f.name}"><label for="f-${f.name}">${esc(f.label)}${req}</label>${c}${f.help ? `<div class="help">${f.help}</div>` : ''}</div>`;
+  };
+  // agrupa campos "half" lado a lado
+  let body = '', i = 0;
+  while (i < fields.length) {
+    if (fields[i].half && fields[i + 1] && fields[i + 1].half) { body += `<div class="row2">${fieldHtml(fields[i])}${fieldHtml(fields[i + 1])}</div>`; i += 2; }
+    else body += fieldHtml(fields[i++]);
+  }
+  const s = sheet({ title, body: `<div class="form-error" hidden></div><form novalidate autocomplete="off">${body}</form>`,
+    foot: actions.map((a, k) => `<button class="btn ${a.kind || ''}" data-a="${k}">${esc(a.label)}</button>`).join('') });
+  const f = s.el.querySelector('form'), err = s.el.querySelector('.form-error');
+  const wrap = n => f.querySelector(`[data-f="${n}"]`);
+  const setSeg = (n, v) => { f.elements[n].value = v ?? ''; wrap(n).querySelectorAll('[data-seg]').forEach(b => { const on = b.dataset.seg === String(v); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
+  const set = (fd, v) => {
+    if (fd.type === 'html') return;
+    if (fd.type === 'seg') return setSeg(fd.name, v);
+    f.elements[fd.name].value = v == null ? '' : fd.type === 'money' ? Money.inp(v) : v;
+  };
+  fields.forEach(fd => set(fd, values[fd.name]));
+
+  const read = strict => {
+    const v = {}, errs = [];
+    fields.forEach(fd => {
+      if (fd.type === 'html') return;
+      const w = wrap(fd.name); w.classList.remove('inv');
+      if (w.hidden) { v[fd.name] = null; return; }
+      const raw = String(f.elements[fd.name].value).trim();
+      let x = raw;
+      if (fd.type === 'money') {
+        x = raw === '' ? null : Money.parse(raw);
+        if (strict && raw !== '' && (isNaN(x) || x <= 0)) { errs.push(`${fd.label}: valor inválido.`); w.classList.add('inv'); }
+        if (Number.isNaN(x)) x = null;
+      } else if (fd.type === 'date') {
+        x = raw === '' ? null : D.valid(raw) ? raw : null;
+        if (strict && raw !== '' && !x) { errs.push(`${fd.label}: data inválida.`); w.classList.add('inv'); }
+      }
+      if (strict && fd.required && (x === null || x === '') && !w.classList.contains('inv')) { errs.push(`${fd.label}: obrigatório.`); w.classList.add('inv'); }
+      v[fd.name] = x;
+    });
+    return { v, errs };
+  };
+  const refresh = changed => {
+    if (onChange && changed) onChange(changed, read(false).v, f, setSeg);
+    let v = read(false).v;
+    fields.forEach(fd => { if (fd.show) wrap(fd.name).hidden = !fd.show(v); });
+    v = read(false).v;
+    fields.forEach(fd => { if (fd.type === 'html' && (changed === null || !fd.deps || fd.deps.includes(changed))) wrap(fd.name).innerHTML = fd.render(v, f); });
+  };
+  refresh(null);
+  f.addEventListener('input', e => { if (e.target.name && e.target.tagName !== 'SELECT') refresh(e.target.name); });
+  f.addEventListener('change', e => { if (e.target.name) refresh(e.target.name); });
+  f.addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (!b) return; const n = b.closest('[data-f]').dataset.f; setSeg(n, b.dataset.seg); refresh(n); });
+  f.addEventListener('focusout', e => { if (e.target.classList.contains('money') && e.target.value.trim()) { const c = Money.parse(e.target.value); if (!isNaN(c)) e.target.value = Money.inp(c); } });
+  f.addEventListener('submit', e => e.preventDefault());
+  let busy = false;
+  s.el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', async () => {
+    if (busy) return;
+    const a = actions[+b.dataset.a];
+    const { v, errs } = a.noValidate ? read(false) : read(true);
+    if (errs.length) { err.hidden = false; err.innerHTML = errs.map(esc).join('<br>'); s.el.querySelector('.sheet-b').scrollTop = 0; return; }
+    busy = true;
+    try { const r = await a.run(v, f); if (r !== false) s.close(); }
+    catch (x) { err.hidden = false; err.textContent = x.message || String(x); s.el.querySelector('.sheet-b').scrollTop = 0; }
+    finally { busy = false; }
+  }));
+  return s;
+}
+
+/* Ambiente: aberto direto no navegador ou como artefato do Claude */
+const Host = {
+  artefato: !!(window.claude && typeof window.claude.use === 'function'),
+  async salvarArquivo(nome, texto, mime) {
+    if (Host.artefato) {
+      const dl = await window.claude.use('downloads');
+      if (!dl) throw new Error('Salvar arquivos não está disponível nesta visualização.');
+      try { await dl.save({ filename: nome, data: texto }); return true; }
+      catch (e) { if (e && e.code === 'declined') return false; throw new Error('Não foi possível salvar o arquivo' + (e && e.message ? ': ' + e.message : '.')); }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([texto], { type: mime }));
+    a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return true;
+  }
+};
+
+/* =====================================================================
+   6. TELAS
+   ===================================================================== */
+const UI = { f: {}, reps: {} };
+const F = k => UI.f[k] || (UI.f[k] = {});
+const TABS = [['inicio', 'Início', 'home'], ['entradas', 'Entradas', 'in'], ['equipe', 'Equipe', 'team'], ['extrato', 'Extrato', 'list'], ['ajustes', 'Ajustes', 'gear']];
+
+function lista(items, vazio) { return items.length ? `<div class="list">${items.join('')}</div>` : `<div class="list"><div class="empty">${vazio}</div></div>`; }
+function linha({ act, id, ico, icoCls, t, s, v, vCls = '', sub }) {
+  return `<button class="item" data-act="${act}" data-id="${esc(id)}"><span class="ico ${icoCls}">${ico}</span>
+    <span class="mid"><div class="t">${esc(t)}</div><div class="s">${s}</div></span>
+    <span class="r"><div class="v ${vCls}">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</span></button>`;
+}
+
+/* ---------- Início (dashboard) ---------- */
+function vInicio() {
+  const per = F('inicio').p || 'mes';
+  const [ini, fim, label] = periodo(per);
+  const t = Calc.totais(ini, fim);
+  const ch = Calc.cheques();
+  const ap = Calc.aPagar();
+  const ult = Repo.meta('ultimoBackup');
+  const dias = ult ? D.diff(ult.slice(0, 10), D.today()) : null;
+  const lembrar = Repo.total() > 0 && (dias === null || dias >= 7) && !(Repo.meta('adiarBackup') > D.today());
+  return `
+  ${!StorageAdapter.persistente ? `<div class="warn" style="margin-bottom:12px"><b>Atenção:</b> este navegador não deixa guardar dados. Exporte um backup antes de fechar.</div>` : ''}
+  ${lembrar ? `<div class="warn" style="margin-bottom:12px"><b>Backup semanal:</b> ${dias === null ? 'você ainda não fez nenhum backup.' : `último backup há ${dias} dias.`}
+    <div class="grid2" style="margin-top:10px"><button class="btn primary" data-act="exportar" style="min-height:48px">Fazer backup</button><button class="btn" data-act="adiarBackup" style="min-height:48px">Amanhã</button></div></div>` : ''}
+  ${Repo.total() === 0 ? `<div class="note" style="margin-bottom:12px">Bem-vindo! Cadastre sua equipe na aba <b>Equipe</b> ou carregue <b>dados de exemplo</b> em <b>Ajustes</b> para conhecer o app.</div>` : ''}
+  <div class="seg" style="margin-bottom:12px">${[['semana', 'Semana'], ['mes', 'Mês atual'], ['tudo', 'Tudo']].map(([k, l]) => `<button class="${per === k ? 'on' : ''}" data-act="periodo" data-id="${k}">${l}</button>`).join('')}</div>
+  <div class="card hero">
+    <div class="lbl">Saldo líquido · ${esc(label)}</div>
+    <div class="big">${Money.fmt(t.saldo)}</div>
+    <div class="row"><span>Recebido</span><span class="num">${Money.fmt(t.recebido)}</span></div>
+    <div class="row"><span>Já pago (vales e pagamentos)</span><span class="num">− ${Money.fmt(t.pago)}</span></div>
+    <div class="row"><span>A pagar à equipe</span><span class="num">− ${Money.fmt(t.aPagar)}</span></div>
+  </div>
+  <div class="kpis">
+    <div class="card kpi"><div class="lbl">Total recebido</div><div class="val pos">${Money.fmt(t.recebido)}</div><div class="sub">Vendas ${Money.fmt(t.vendas)}<br>Cheques comp. ${Money.fmt(t.cheques)}</div></div>
+    <div class="card kpi"><div class="lbl">Total a pagar</div><div class="val neg">${Money.fmt(t.aPagar)}</div><div class="sub">Diárias líquidas em aberto (hoje)</div></div>
+    <button class="card kpi" style="text-align:left;cursor:pointer" data-act="verCheques" data-id="pendente"><div class="lbl">Cheques aguardando</div><div class="val">${Money.fmt(Money.sum(ch.pend))}</div><div class="sub">${ch.pend.length} cheque(s) · não entram no recebido</div></button>
+    <button class="card kpi" style="text-align:left;cursor:pointer" data-act="verCheques" data-id="devolvido"><div class="lbl">Cheques devolvidos</div><div class="val ${ch.dev.length ? 'neg' : ''}">${Money.fmt(Money.sum(ch.dev))}</div><div class="sub">${ch.dev.length} cheque(s) para cobrar</div></button>
+  </div>
+  <h2>A pagar por funcionário</h2>
+  ${lista(ap.map(x => linha({ act: 'abrirFunc', id: x.f.id, ico: esc(iniciais(x.f.nome)), icoCls: 'i-neu', t: x.f.nome,
+    s: `${x.inteiras} inteira(s) · ${x.meias} meia(s)`, v: Money.fmt(x.liquido), sub: x.devendo ? `<span class="neg">deve ${Money.fmt(x.devendo)}</span>` : `bruto ${Money.fmt(x.bruto)}` })), 'Nada em aberto.')}
+  <h2>Últimas movimentações</h2>
+  ${lista(Calc.extrato().slice(0, 6).map(itemExtrato), 'Nenhuma movimentação ainda.')}
+  ${Repo.total() ? `<div style="margin-top:12px"><button class="btn" data-act="repResumo">${ic('share')} Compartilhar resumo</button></div>` : ''}`;
+}
+const iniciais = n => n.replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase();
+
+/* ---------- Entradas ---------- */
+function vEntradas() {
+  const f = F('entradas'); const ab = f.aba || 'vendas';
+  let conteudo;
+  if (ab === 'vendas') {
+    const vs = Repo.list('vendas').sort(desc('data'));
+    conteudo = lista(vs.map(v => { const ch = Repo.list('cheques').find(c => c.vendaId === v.id);
+      return linha({ act: 'editVenda', id: v.id, ico: ic('box'), icoCls: 'i-in', t: v.material + (v.quantidade ? ` (${v.quantidade})` : ''),
+        s: `${br(v.data)} · ${esc(v.cliente || 'sem cliente')} · ${esc(v.forma)}`, v: Money.fmt(v.valor), vCls: ch ? '' : 'pos', sub: ch ? badge(ST_CHEQUE_CURTO[ch.status], ST_CHEQUE_B[ch.status]) : '' }); }), 'Nenhuma venda registrada.');
+  } else {
+    const st = f.st || '';
+    const cs = Repo.list('cheques').filter(c => !st || c.status === st).sort(desc('dataDeposito'));
+    conteudo = `<div class="chips"><select data-filter="st" aria-label="Status">${opts([['', 'Todos os status'], ...Object.entries(ST_CHEQUE)], st)}</select></div>` +
+      lista(cs.map(itemCheque), 'Nenhum cheque.');
+  }
+  return `<div class="seg" style="margin-bottom:12px">
+      <button class="${ab === 'vendas' ? 'on' : ''}" data-act="aba" data-id="vendas">Venda de materiais</button>
+      <button class="${ab === 'cheques' ? 'on' : ''}" data-act="aba" data-id="cheques">Cheques</button></div>
+    <div class="grid2" style="margin-bottom:14px">
+      <button class="btn primary" data-act="novaVenda">${ic('box')} Nova venda</button>
+      <button class="btn" data-act="novoCheque">${ic('chk')} Novo cheque</button></div>
+    ${conteudo}`;
+}
+function itemCheque(c) {
+  const sub = c.status === 'compensado' ? `comp. ${br(c.dataCompensacao)}` : c.bomPara ? `bom para ${br(c.bomPara)}` : `depositado ${br(c.dataDeposito)}`;
+  return linha({ act: 'abrirCheque', id: c.id, ico: ic('chk'), icoCls: c.status === 'compensado' ? 'i-in' : c.status === 'devolvido' ? 'i-out' : 'i-warn',
+    t: c.emitente || 'Cheque', s: `${esc([c.banco, c.numero && 'nº ' + c.numero].filter(Boolean).join(' · ') || '—')} · ${sub}`,
+    v: Money.fmt(c.valor), vCls: c.status === 'compensado' ? 'pos' : '', sub: badge(ST_CHEQUE_CURTO[c.status], ST_CHEQUE_B[c.status]) });
+}
+
+/* ---------- Equipe ---------- */
+function vEquipe() {
+  const f = F('equipe'); const ver = f.ver || 'ativos';
+  const fs = Repo.list('funcionarios').filter(x => ver === 'todos' || (ver === 'ativos' ? x.ativo !== false : x.ativo === false)).sort((a, b) => a.nome.localeCompare(b.nome));
+  return `<div class="grid2" style="margin-bottom:14px">
+      <button class="btn primary" data-act="pontoEquipe">${ic('cal')} Ponto do dia</button>
+      <button class="btn" data-act="novoFunc">${ic('plus')} Funcionário</button></div>
+    <div class="chips"><select data-filter="ver" aria-label="Mostrar">${opts([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']], ver)}</select></div>
+    ${lista(fs.map(x => { const a = Calc.aberto(x.id);
+      return linha({ act: 'abrirFunc', id: x.id, ico: esc(iniciais(x.nome)), icoCls: x.ativo === false ? 'i-warn' : 'i-neu', t: x.nome,
+        s: `${esc(x.funcao || 'Sem função')} · diária ${Money.fmt(x.valorDiaria)}${x.ativo === false ? ' · inativo' : ''}`,
+        v: Money.fmt(a.liquido), sub: `${qtdFmt(a.qtd)} diária(s) em aberto` }); }), 'Nenhum funcionário. Toque em “Funcionário” para cadastrar.')}`;
+}
+
+/* ---------- Detalhe do funcionário ---------- */
+function vFunc(id) {
+  const fu = Repo.get('funcionarios', id);
+  if (!fu) return '<div class="empty">Funcionário não encontrado.</div>';
+  const a = Calc.aberto(id);
+  const verPagos = F('func').pagos;
+  const dias = Repo.list('diarias').filter(d => d.funcionarioId === id && (verPagos || !d.pagamentoId)).sort(desc('data'));
+  const descs = Repo.list('descontos').filter(d => d.funcionarioId === id && (verPagos || !d.pagamentoId)).sort(desc('data'));
+  const pags = Repo.list('pagamentos').filter(p => p.funcionarioId === id).sort(desc('data'));
+  return `
+  <div class="card" style="margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="ico i-neu" style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-weight:800">${esc(iniciais(fu.nome))}</span>
+      <div style="flex:1"><div style="font-weight:700;font-size:17px">${esc(fu.nome)}</div>
+      <div class="small muted">${esc(fu.funcao || 'Sem função')}${fu.telefone ? ' · ' + esc(fu.telefone) : ''} · diária ${Money.fmt(fu.valorDiaria)}</div></div>
+      ${fu.ativo === false ? badge('Inativo', 'b-gray') : ''}
+    </div>
+  </div>
+  <div class="card calc">
+    <div class="ln"><span>Diárias em aberto</span><span>${a.inteiras} inteira(s) + ${a.meias} meia(s) = <b>${qtdFmt(a.qtd)}</b></span></div>
+    <div class="ln"><span>Valor bruto das diárias</span><span class="num">${Money.fmt(a.bruto)}</span></div>
+    <div class="ln"><span>Vales / dívidas</span><span class="num neg">− ${Money.fmt(a.desc)}</span></div>
+    <div class="ln tot"><span>Líquido a receber</span><span class="num">${Money.fmt(a.liquido)}</span></div>
+    ${a.devendo ? `<div class="warn" style="margin-top:10px">Os descontos passam do bruto em <b>${Money.fmt(a.devendo)}</b>. Se pagar agora, paga R$ 0,00 e essa diferença vai para o próximo pagamento.</div>` : ''}
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <button class="btn primary" data-act="novoDia" data-id="${id}">${ic('cal')} Marcar dia</button>
+    <button class="btn" data-act="novoDesconto" data-id="${id}">${ic('minus')} Vale / dívida</button>
+    <button class="btn" data-act="pagar" data-id="${id}" ${a.diarias.length || a.descontos.length ? '' : 'disabled'}>${ic('cash')} Dar baixa</button>
+    <button class="btn" data-act="repFunc" data-id="${id}">${ic('share')} Relatório</button>
+  </div>
+  <div class="chips" style="margin-top:14px"><select data-filter="pagos" aria-label="Histórico">${opts([['', 'Só em aberto'], ['1', 'Mostrar também os pagos']], verPagos)}</select></div>
+  <h2>Dias trabalhados (${dias.length})</h2>
+  ${lista(dias.map(d => linha({ act: 'editDia', id: d.id, ico: d.fracao === 1 ? '1' : '½', icoCls: d.pagamentoId ? 'i-neu' : 'i-in',
+    t: `${D.wd(d.data)}, ${br(d.data)}`, s: `${fracLabel(d.fracao)} · diária de ${Money.fmt(d.valorDiaria)}`, v: Money.fmt(d.valor),
+    sub: d.pagamentoId ? badge('Pago', 'b-green') : badge('Em aberto', 'b-amber') })), 'Nenhum dia em aberto.')}
+  <h2>Vales e dívidas (${descs.length})</h2>
+  ${lista(descs.map(itemDesc), 'Nenhum desconto em aberto.')}
+  <h2>Pagamentos (${pags.length})</h2>
+  ${lista(pags.map(p => linha({ act: 'abrirPag', id: p.id, ico: ic('cash'), icoCls: 'i-out', t: `Pago em ${br(p.data)}`,
+    s: `${p.inteiras} inteira(s) · ${p.meias} meia(s) · ${esc(p.forma)}`, v: Money.fmt(p.liquido), sub: p.saldoLevado ? `<span class="neg">levou ${Money.fmt(p.saldoLevado)}</span>` : `bruto ${Money.fmt(p.bruto)}` })), 'Nenhum pagamento ainda.')}
+  <div style="margin-top:18px" class="stack">
+    <button class="btn" data-act="editFunc" data-id="${id}">${ic('edit')} Editar cadastro</button>
+    ${fu.ativo === false ? `<button class="btn" data-act="ativar" data-id="${id}">Reativar</button>` : `<button class="btn danger" data-act="inativar" data-id="${id}">Inativar</button>`}
+    ${Svc.temHistorico(id) ? '' : `<button class="btn danger" data-act="excluirFunc" data-id="${id}">Excluir funcionário</button>`}
+  </div>`;
+}
+function itemDesc(d) {
+  return linha({ act: 'editDesc', id: d.id, ico: ic('minus'), icoCls: d.tipo === 'vale' ? 'i-out' : 'i-warn', t: `${TIPO_DESC[d.tipo]}: ${d.descricao}`,
+    s: `${br(d.data)}${d.tipo === 'vale' ? ' · saiu do caixa' : ' · só desconta'}`, v: '− ' + Money.fmt(d.valor), vCls: 'neg',
+    sub: d.pagamentoId ? badge('Descontado', 'b-green') : badge('Em aberto', 'b-amber') });
+}
+
+/* ---------- Extrato ---------- */
+const TIPOS_EXT = [['', 'Todos os tipos'], ['entradas', 'Só entradas'], ['saidas', 'Só saídas'], ['venda', 'Vendas'], ['cheque', 'Cheques'], ['diaria', 'Diárias'], ['vale', 'Vales'], ['divida', 'Dívidas'], ['pagamento', 'Pagamentos']];
+const ST_EXT = [['', 'Todos os status'], ['recebido', 'Recebido'], ['pendente', 'Cheque aguardando'], ['compensado', 'Cheque compensado'], ['devolvido', 'Cheque devolvido'], ['aberto', 'Em aberto'], ['pago', 'Pago / descontado']];
+function itemExtrato(x) {
+  const ico = { venda: ic('box'), cheque: ic('chk'), diaria: ic('cal'), vale: ic('minus'), divida: ic('minus'), saldo: ic('minus'), pagamento: ic('cash') }[x.k];
+  const cls = x.sinal > 0 ? 'i-in' : x.sinal < 0 ? 'i-out' : x.st === 'pendente' || x.st === 'aberto' ? 'i-warn' : 'i-neu';
+  const stc = { recebido: 'b-green', compensado: 'b-green', pago: 'b-green', pendente: 'b-amber', aberto: 'b-amber', devolvido: 'b-red' }[x.st] || 'b-gray';
+  return linha({ act: 'abrirItem', id: x.k + ':' + x.id, ico, icoCls: cls, t: x.t, s: `${br(x.data)} · ${esc(x.s)}`,
+    v: (x.sinal > 0 ? '+ ' : x.sinal < 0 ? '− ' : '') + Money.fmt(x.valor), vCls: x.sinal > 0 ? 'pos' : x.sinal < 0 ? 'neg' : 'muted', sub: badge(x.stl, stc) });
+}
+function vExtrato() {
+  const f = F('extrato');
+  const [ini, fim] = periodo(f.p || 'tudo');
+  let it = Calc.extrato().filter(x => inRange(x.data, ini, fim));
+  if (f.tipo === 'entradas') it = it.filter(x => x.sinal > 0); else if (f.tipo === 'saidas') it = it.filter(x => x.sinal < 0); else if (f.tipo) it = it.filter(x => x.k === f.tipo);
+  if (f.forma) it = it.filter(x => x.forma === f.forma);
+  if (f.st) it = it.filter(x => x.st === f.st);
+  const ent = it.filter(x => x.sinal > 0).reduce((t, x) => t + x.valor, 0), sai = it.filter(x => x.sinal < 0).reduce((t, x) => t + x.valor, 0);
+  return `<div class="chips">
+      <select data-filter="p" aria-label="Período">${opts([['tudo', 'Todo o período'], ['semana', 'Esta semana'], ['mes', 'Mês atual']], f.p || 'tudo')}</select>
+      <select data-filter="tipo" aria-label="Tipo">${opts(TIPOS_EXT, f.tipo)}</select>
+      <select data-filter="forma" aria-label="Forma de pagamento">${opts([['', 'Todas as formas'], ...FORMAS.map(x => [x, x])], f.forma)}</select>
+      <select data-filter="st" aria-label="Status">${opts(ST_EXT, f.st)}</select></div>
+    <div class="kpis" style="margin:4px 0 12px">
+      <div class="card kpi"><div class="lbl">Entradas</div><div class="val pos">${Money.fmt(ent)}</div></div>
+      <div class="card kpi"><div class="lbl">Saídas</div><div class="val neg">${Money.fmt(sai)}</div></div></div>
+    <p class="small muted" style="margin:0 2px 8px">${it.length} lançamento(s). Diárias, dívidas e cheques não compensados aparecem sem sinal: não movimentam o caixa. Toque num item para editar ou excluir.</p>
+    ${lista(it.map(itemExtrato), 'Nenhum lançamento com esses filtros.')}`;
+}
+
+/* ---------- Ajustes ---------- */
+function vAjustes() {
+  const ult = Repo.meta('ultimoBackup');
+  const temEx = Repo.COLS.some(c => Repo.list(c).some(x => x.exemplo));
+  return `<div class="note">Os dados ficam guardados <b>neste navegador, neste aparelho</b>. Faça backup toda semana e guarde o arquivo (Google Drive, e-mail, WhatsApp).</div>
+  <h2>Backup</h2>
+  <div class="card stack"><div>Último backup: <b>${ult ? br(ult.slice(0, 10)) : 'nunca'}</b></div>
+    <button class="btn primary" data-act="exportar">Exportar backup (JSON)</button>
+    <button class="btn" data-act="importar">Importar backup</button>
+    <div class="small muted">Importar substitui todos os dados atuais pelos do arquivo.</div></div>
+  <h2>Dados de exemplo</h2>
+  <div class="card stack"><div class="small">Funcionários, dias, vales, vendas e cheques fictícios para testar. Não mexe nos seus dados.</div>
+    <button class="btn" data-act="carregarEx" ${temEx ? 'disabled' : ''}>Carregar dados de exemplo</button>
+    <button class="btn danger" data-act="apagarEx" ${temEx ? '' : 'disabled'}>Apagar dados de exemplo</button></div>
+  <h2>Zona de perigo</h2>
+  <div class="card"><button class="btn danger" data-act="apagarTudo">Apagar todos os dados</button></div>
+  <p class="small muted" style="text-align:center;margin-top:20px">${Repo.total()} registro(s) guardados</p>`;
+}
+
+/* =====================================================================
+   7. FORMULÁRIOS
+   ===================================================================== */
+const funcOpts = (incluir) => Repo.list('funcionarios').filter(f => f.ativo !== false || f.id === incluir).sort((a, b) => a.nome.localeCompare(b.nome)).map(f => [f.id, f.nome]);
+
+function formFunc(id) {
+  const x = id ? Repo.get('funcionarios', id) : {};
+  form({ title: id ? 'Editar funcionário' : 'Novo funcionário', values: x,
+    fields: [
+      { name: 'nome', label: 'Nome', required: true },
+      { name: 'funcao', label: 'Função', ph: 'Ex.: Pedreiro', half: true },
+      { name: 'telefone', label: 'Telefone (WhatsApp)', type: 'tel', ph: '(11) 99999-9999', half: true },
+      { name: 'valorDiaria', label: 'Valor da diária inteira (R$)', type: 'money', required: true, help: 'Mudar este valor não altera os dias já marcados.' },
+      { name: 'obs', label: 'Observações', type: 'textarea' }
+    ],
+    actions: [{ label: 'Salvar', kind: 'primary', run(v) { if (id) Repo.update('funcionarios', id, v); else Repo.insert('funcionarios', { ...v, ativo: true }); toast('Funcionário salvo.'); render(); } }] });
+}
+
+function formDia(id, fid, dataIni) {
+  const d = id ? Repo.get('diarias', id) : { funcionarioId: fid, data: dataIni || D.today(), fracao: 1 };
+  if (!id && d.funcionarioId) d.valorDiaria = (Repo.get('funcionarios', d.funcionarioId) || {}).valorDiaria;
+  const salvar = async (v) => {
+    const dup = Repo.list('diarias').find(x => x.funcionarioId === v.funcionarioId && x.data === v.data && x.id !== id);
+    if (dup && !(await confirmar(`${nomeFunc(v.funcionarioId)} já tem dia marcado em ${br(v.data)}. Marcar de novo?`, { ok: 'Marcar mesmo assim' }))) return false;
+    Svc.salvarDiaria(v, id); render(); return true;
+  };
+  const actions = [{ label: id ? 'Salvar' : 'Salvar dia', kind: 'primary', async run(v) { if (!(await salvar(v))) return false; toast('Dia salvo.'); } }];
+  if (!id) actions.push({ label: 'Salvar e marcar o dia seguinte', async run(v) { if (!(await salvar(v))) return false; toast(`Dia ${br(v.data)} salvo.`); setTimeout(() => formDia(null, v.funcionarioId, D.add(v.data, 1)), 50); } });
+  if (id) actions.push({ label: 'Excluir este dia', kind: 'danger', noValidate: true, async run() { if (!(await confirmar(`Excluir o dia ${br(d.data)} de ${nomeFunc(d.funcionarioId)}?`, { ok: 'Excluir', danger: true }))) return false; Repo.remove('diarias', id); toast('Dia excluído.'); render(); } });
+  form({ title: id ? 'Editar dia trabalhado' : 'Marcar dia trabalhado', values: d,
+    fields: [
+      { name: 'funcionarioId', label: 'Funcionário', type: 'select', required: true, options: [['', 'Selecione'], ...funcOpts(d.funcionarioId)] },
+      { name: 'data', label: 'Data em que trabalhou', type: 'date', required: true },
+      { name: 'fracao', label: 'Tipo de dia', type: 'seg', required: true, options: [['1', 'Dia todo', '1,0 diária · 100%'], ['0.5', 'Meia diária', '0,5 diária · 50%']] },
+      { name: 'valorDiaria', label: 'Valor da diária inteira neste dia (R$)', type: 'money', required: true, help: 'Vem do cadastro e fica gravado neste dia.' },
+      { name: 'calc', type: 'html', deps: ['fracao', 'valorDiaria', 'funcionarioId', 'data'], render: v => v.valorDiaria && v.fracao ? `<div class="preview"><div class="dl"><dt>${v.data ? D.wd(v.data) + ', ' + br(v.data) : ''}</dt><dd>${fracLabel(v.fracao)}</dd><dt>Vai somar</dt><dd style="font-size:20px">${Money.fmt(Money.times(v.valorDiaria, v.fracao))}</dd></div></div>` : '' },
+      { name: 'obs', label: 'Observação', type: 'textarea' }
+    ],
+    onChange(n, v, f) { if (n === 'funcionarioId' && v.funcionarioId) f.elements.valorDiaria.value = Money.inp(Repo.get('funcionarios', v.funcionarioId).valorDiaria); },
+    actions });
+}
+
+function formPontoEquipe() {
+  const fs = Repo.list('funcionarios').filter(f => f.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+  if (!fs.length) throw new Error('Cadastre funcionários primeiro.');
+  form({ title: 'Ponto do dia (equipe)', values: { data: D.today() },
+    fields: [
+      { name: 'data', label: 'Data', type: 'date', required: true },
+      { name: 'lista', type: 'html', deps: ['data'], render: v => {
+        const ja = new Set(Repo.list('diarias').filter(d => d.data === v.data).map(d => d.funcionarioId));
+        return fs.map(f => `<div class="team-row"><div class="nm">${esc(f.nome)}${ja.has(f.id) ? '<div class="small" style="color:var(--amber)">já marcado neste dia</div>' : `<div class="small muted">${Money.fmt(f.valorDiaria)}</div>`}</div>
+          <div class="seg" data-team="${f.id}"><button type="button" class="on" data-v="">Faltou</button><button type="button" data-v="1">Inteira</button><button type="button" data-v="0.5">Meia</button></div></div>`).join('') +
+          '<p class="small muted">Toque em Inteira ou Meia para quem trabalhou.</p>'; } }
+    ],
+    actions: [{ label: 'Salvar ponto', kind: 'primary', run(v, f) {
+      const marc = [...f.querySelectorAll('[data-team]')].map(s => ({ fid: s.dataset.team, q: (s.querySelector('.on') || {}).dataset?.v })).filter(x => x.q);
+      if (!marc.length) throw new Error('Marque pelo menos um funcionário.');
+      Repo.transaction(() => marc.forEach(m => Svc.salvarDiaria({ funcionarioId: m.fid, data: v.data, fracao: m.q, valorDiaria: Repo.get('funcionarios', m.fid).valorDiaria })));
+      toast(`${marc.length} dia(s) marcado(s).`); render();
+    } }] });
+  // seleção por funcionário dentro da lista
+  $('#sheets').lastElementChild.addEventListener('click', e => {
+    const b = e.target.closest('[data-team] button'); if (!b) return;
+    b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  });
+}
+
+function formDesconto(id, fid, tipo) {
+  const d = id ? Repo.get('descontos', id) : { funcionarioId: fid, tipo: tipo || 'vale', data: D.today() };
+  const actions = [{ label: 'Salvar', kind: 'primary', run(v) { Svc.salvarDesconto(v, id); toast('Lançamento salvo.'); render(); } }];
+  if (id) actions.push({ label: 'Excluir', kind: 'danger', noValidate: true, async run() { if (!(await confirmar(`Excluir ${TIPO_DESC[d.tipo].toLowerCase()} de ${Money.fmt(d.valor)}?`, { ok: 'Excluir', danger: true }))) return false; Repo.remove('descontos', id); toast('Excluído.'); render(); } });
+  form({ title: id ? 'Editar vale / dívida' : 'Vale ou dívida', values: d,
+    fields: [
+      { name: 'funcionarioId', label: 'Funcionário', type: 'select', required: true, options: [['', 'Selecione'], ...funcOpts(d.funcionarioId)] },
+      { name: 'tipo', label: 'Tipo', type: 'seg', required: true, options: [['vale', 'Vale / adiantamento', 'saiu do caixa'], ['divida', 'Dívida', 'só desconta']] },
+      { name: 'valor', label: 'Valor (R$)', type: 'money', required: true, half: true },
+      { name: 'data', label: 'Data', type: 'date', required: true, half: true },
+      { name: 'descricao', label: 'Descrição', required: true, ph: 'Ex.: Adiantamento, ferramenta quebrada' },
+      { name: 'obs', label: 'Observação', type: 'textarea' }
+    ], actions });
+}
+
+function formPagar(fid) {
+  const fu = Repo.get('funcionarios', fid);
+  form({ title: 'Dar baixa — ' + fu.nome, values: { ate: D.today(), data: D.today(), forma: 'PIX' },
+    fields: [
+      { name: 'ate', label: 'Pagar o que estiver em aberto até', type: 'date', required: true },
+      { name: 'resumo', type: 'html', deps: ['ate'], render: v => {
+        if (!v.ate) return '';
+        const a = Calc.aberto(fid, v.ate);
+        return `<div class="preview calc">
+          <div class="ln"><span>${a.inteiras} inteira(s) + ${a.meias} meia(s)</span><span><b>${qtdFmt(a.qtd)}</b> diária(s)</span></div>
+          <div class="ln"><span>Bruto das diárias</span><span class="num">${Money.fmt(a.bruto)}</span></div>
+          <div class="ln"><span>Vales / dívidas (${a.descontos.length})</span><span class="num neg">− ${Money.fmt(a.desc)}</span></div>
+          <div class="ln tot"><span>Valor a pagar</span><span class="num">${Money.fmt(a.liquido)}</span></div>
+          ${a.devendo ? `<div class="warn" style="margin-top:8px">Descontos maiores que o bruto: paga <b>R$ 0,00</b> e <b>${Money.fmt(a.devendo)}</b> fica para o próximo pagamento.</div>` : ''}</div>`; } },
+      { name: 'data', label: 'Data do pagamento', type: 'date', required: true },
+      { name: 'forma', label: 'Forma de pagamento', type: 'seg', required: true, options: FORMAS_PGTO.map(x => [x, x]) },
+      { name: 'obs', label: 'Observação', type: 'textarea' }
+    ],
+    actions: [{ label: 'Confirmar pagamento', kind: 'primary', async run(v) {
+      const a = Calc.aberto(fid, v.ate);
+      if (!(await confirmar(`Confirmar pagamento de ${Money.fmt(a.liquido)} para ${fu.nome} via ${v.forma}?\n\nOs dias e descontos pagos ficam travados. Para corrigir depois, exclua o pagamento.`, { ok: 'Confirmar' }))) return false;
+      const p = Svc.pagar({ ...v, funcionarioId: fid });
+      toast('Pagamento registrado.'); render(); setTimeout(() => verRelatorio(repPagamento(p.id)), 60);
+    } }] });
+}
+
+function formVenda(id) {
+  const v0 = id ? Repo.get('vendas', id) : { data: D.today(), forma: 'PIX' };
+  const ch = id ? Repo.list('cheques').find(c => c.vendaId === id) : null;
+  if (ch) Object.assign(v0, { chEmitente: ch.emitente, chBanco: ch.banco, chNumero: ch.numero, chDeposito: ch.dataDeposito, chBomPara: ch.bomPara });
+  const eCh = v => v.forma === 'Cheque';
+  const actions = [{ label: 'Salvar venda', kind: 'primary', run(v) { Svc.salvarVenda(v, id); toast('Venda salva.'); render(); } }];
+  if (id) actions.push({ label: 'Excluir venda', kind: 'danger', noValidate: true, async run() { if (!(await confirmar(`Excluir a venda "${v0.material}" de ${Money.fmt(v0.valor)}?${ch ? '\nO cheque vinculado também será excluído.' : ''}`, { ok: 'Excluir', danger: true }))) return false; Svc.excluirVenda(id); toast('Venda excluída.'); render(); } });
+  form({ title: id ? 'Editar venda' : 'Venda de materiais', values: v0,
+    fields: [
+      { name: 'material', label: 'Material vendido', required: true, ph: 'Ex.: Areia média' },
+      { name: 'quantidade', label: 'Quantidade', ph: 'Ex.: 3 m³', half: true },
+      { name: 'valor', label: 'Valor total (R$)', type: 'money', required: true, half: true },
+      { name: 'cliente', label: 'Cliente' },
+      { name: 'data', label: 'Data', type: 'date', required: true },
+      { name: 'forma', label: 'Forma de pagamento', type: 'select', required: true, options: FORMAS.map(x => [x, x]) },
+      { name: 'avisoCh', type: 'html', deps: ['forma'], render: v => eCh(v) ? '<div class="warn">Vai ser criado <b>um cheque</b> ligado a esta venda. O valor só entra no Total Recebido quando o cheque for marcado como <b>Compensado</b>.</div>' : '' },
+      { name: 'chEmitente', label: 'Emitente do cheque', show: eCh, ph: 'Se vazio, usa o cliente' },
+      { name: 'chBanco', label: 'Banco', show: eCh, half: true },
+      { name: 'chNumero', label: 'Nº do cheque', show: eCh, half: true },
+      { name: 'chDeposito', label: 'Data de depósito', type: 'date', show: eCh, half: true },
+      { name: 'chBomPara', label: 'Bom para (pré-datado)', type: 'date', show: eCh, half: true },
+      { name: 'obs', label: 'Observação', type: 'textarea' }
+    ], actions });
+}
+
+function formCheque(id) {
+  const c = id ? Repo.get('cheques', id) : { dataDeposito: D.today() };
+  if (c.vendaId) return formVenda(c.vendaId);
+  const actions = [{ label: 'Salvar cheque', kind: 'primary', run(v) { Svc.salvarCheque(v, id); toast('Cheque salvo.'); render(); } }];
+  if (id) actions.push({ label: 'Excluir cheque', kind: 'danger', noValidate: true, async run() { if (!(await confirmar(`Excluir o cheque de ${c.emitente} (${Money.fmt(c.valor)})?`, { ok: 'Excluir', danger: true }))) return false; Repo.remove('cheques', id); toast('Cheque excluído.'); render(); } });
+  form({ title: id ? 'Editar cheque' : 'Cheque depositado', values: c,
+    fields: [
+      { name: 'emitente', label: 'Emitente', required: true },
+      { name: 'banco', label: 'Banco', half: true },
+      { name: 'numero', label: 'Nº do cheque', half: true },
+      { name: 'valor', label: 'Valor (R$)', type: 'money', required: true },
+      { name: 'dataDeposito', label: 'Data de depósito', type: 'date', required: true, half: true },
+      { name: 'bomPara', label: 'Bom para', type: 'date', half: true },
+      { name: 'obs', label: 'Observação', type: 'textarea' },
+      { name: 'info', type: 'html', render: () => id ? '' : '<div class="note">O cheque entra como <b>Aguardando compensação</b>. Mude o status depois, tocando nele na lista.</div>' }
+    ], actions });
+}
+
+/** Detalhe do cheque com troca de status */
+function abrirCheque(id) {
+  const c = Repo.get('cheques', id); if (!c) return;
+  const s = sheet({ title: 'Cheque ' + (c.emitente || ''), body: `
+    <div class="preview"><dl class="dl">
+      <dt>Valor</dt><dd>${Money.fmt(c.valor)}</dd><dt>Banco</dt><dd>${esc(c.banco || '—')}</dd><dt>Número</dt><dd>${esc(c.numero || '—')}</dd>
+      <dt>Depositado</dt><dd>${br(c.dataDeposito)}</dd>${c.bomPara ? `<dt>Bom para</dt><dd>${br(c.bomPara)}</dd>` : ''}
+      <dt>Status</dt><dd>${badge(ST_CHEQUE[c.status], ST_CHEQUE_B[c.status])}</dd>
+      ${c.status === 'compensado' ? `<dt>Compensado em</dt><dd>${br(c.dataCompensacao)}</dd>` : ''}${c.status === 'devolvido' && c.dataDevolucao ? `<dt>Devolvido em</dt><dd>${br(c.dataDevolucao)}</dd>` : ''}
+      ${c.vendaId ? `<dt>Origem</dt><dd>Venda: ${esc((Repo.get('vendas', c.vendaId) || {}).material || '')}</dd>` : ''}
+    </dl></div>
+    <p class="small muted">Só cheques <b>compensados</b> entram no Total Recebido, na data da compensação.</p>`,
+    foot: `${c.status !== 'compensado' ? '<button class="btn primary" data-s="compensado">Marcar como compensado</button>' : ''}
+      ${c.status !== 'devolvido' ? '<button class="btn danger" data-s="devolvido">Marcar como devolvido</button>' : ''}
+      ${c.status !== 'pendente' ? '<button class="btn" data-s="pendente">Voltar para aguardando</button>' : ''}
+      <button class="btn" data-edit>${ic('edit')} Editar dados</button>` });
+  s.el.querySelector('[data-edit]').onclick = () => { s.close(); formCheque(id); };
+  s.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const st = b.dataset.s; s.close();
+    if (st === 'pendente') { Svc.statusCheque(id, 'pendente'); toast('Cheque aguardando compensação.'); render(); return; }
+    form({ title: st === 'compensado' ? 'Cheque compensado' : 'Cheque devolvido', values: { data: D.today() },
+      fields: [{ name: 'data', label: st === 'compensado' ? 'Data da compensação' : 'Data da devolução', type: 'date', required: true,
+        help: st === 'compensado' ? 'O valor entra no Total Recebido nesta data.' : '' }],
+      actions: [{ label: 'Confirmar', kind: st === 'compensado' ? 'primary' : 'danger', run(v) { Svc.statusCheque(id, st, v.data); toast('Status atualizado.'); render(); } }] });
+  });
+}
+
+/** Detalhe de um pagamento */
+function abrirPag(id) {
+  const p = Repo.get('pagamentos', id); if (!p) return;
+  const s = sheet({ title: 'Pagamento de ' + br(p.data), body: `<div class="preview"><dl class="dl">
+      <dt>Funcionário</dt><dd>${esc(nomeFunc(p.funcionarioId))}</dd><dt>Diárias</dt><dd>${p.inteiras} inteira(s) + ${p.meias} meia(s)</dd>
+      <dt>Bruto</dt><dd>${Money.fmt(p.bruto)}</dd><dt>Descontos</dt><dd>− ${Money.fmt(p.descontos)}</dd><dt>Pago</dt><dd style="font-size:19px">${Money.fmt(p.liquido)}</dd>
+      <dt>Forma</dt><dd>${esc(p.forma)}</dd>${p.saldoLevado ? `<dt>Levado ao próximo</dt><dd class="neg">${Money.fmt(p.saldoLevado)}</dd>` : ''}</dl></div>
+      <p class="small muted">Os dias e descontos deste pagamento estão travados. Para corrigir algum, exclua o pagamento: tudo volta a ficar em aberto.</p>`,
+    foot: `<button class="btn primary" data-r>${ic('share')} Recibo (WhatsApp / PDF)</button><button class="btn" data-e>${ic('edit')} Editar data ou forma</button><button class="btn danger" data-x>Excluir pagamento (estornar)</button>` });
+  s.el.querySelector('[data-r]').onclick = () => { s.close(); verRelatorio(repPagamento(id)); };
+  s.el.querySelector('[data-e]').onclick = () => { s.close(); form({ title: 'Editar pagamento', values: p,
+    fields: [{ name: 'data', label: 'Data do pagamento', type: 'date', required: true }, { name: 'forma', label: 'Forma', type: 'seg', required: true, options: FORMAS_PGTO.map(x => [x, x]) }, { name: 'obs', label: 'Observação', type: 'textarea' }],
+    actions: [{ label: 'Salvar', kind: 'primary', run(v) { Repo.update('pagamentos', id, v); toast('Pagamento atualizado.'); render(); } }] }); };
+  s.el.querySelector('[data-x]').onclick = async () => {
+    if (!(await confirmar(`Excluir o pagamento de ${Money.fmt(p.liquido)} para ${nomeFunc(p.funcionarioId)}?\n\nOs dias e descontos voltam a ficar em aberto.`, { ok: 'Excluir pagamento', danger: true }))) return;
+    try { Svc.excluirPagamento(id); s.close(); toast('Pagamento excluído.'); render(); } catch (e) { toast(e.message, true); }
+  };
+}
+
+/** Itens travados (já pagos) mostram aviso em vez do formulário */
+function travado(item, oque) {
+  const s = sheet({ title: 'Lançamento já pago', body: `<p>Este ${oque} faz parte do pagamento de <b>${br(pagoEm(item))}</b> e está travado.</p><p class="muted">Para editar ou excluir, abra o pagamento e exclua-o (estorno). Depois corrija e dê baixa de novo.</p>`,
+    foot: `<button class="btn primary" data-p>Abrir pagamento</button><button class="btn" data-close>Fechar</button>` });
+  s.el.querySelector('[data-p]').onclick = () => { s.close(); abrirPag(item.pagamentoId); };
+}
+
+/* =====================================================================
+   8. RELATÓRIOS (WhatsApp e PDF)
+   ===================================================================== */
+const tabela = (cab, linhas, total) => linhas.length ? `<table><thead><tr>${cab.map((c, i) => `<th class="${i === cab.length - 1 ? 'r' : ''}">${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map((c, i) => `<td class="${i === l.length - 1 ? 'r' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>${total ? `<tfoot><tr class="total">${total.map((c, i) => `<td class="${i === total.length - 1 ? 'r' : ''}">${c}</td>`).join('')}</tr></tfoot>` : ''}</table>` : '<p class="muted small">Nenhum.</p>';
+
+function montaRep({ titulo, sub, fu, diarias, descontos, bruto, totDesc, liquido, devendo, pagamento }) {
+  const inteiras = diarias.filter(d => d.fracao === 1).length, meias = diarias.length - inteiras;
+  const html = `<h3 style="margin:0">${esc(titulo)}</h3><div class="small muted" style="margin-bottom:10px">${esc(sub)}</div>
+    <h4>Dias trabalhados — ${inteiras} inteira(s) e ${meias} meia(s)</h4>
+    ${tabela(['Data', 'Tipo', 'Valor'], diarias.map(d => [`${D.wd(d.data)}, ${br(d.data)}`, fracLabel(d.fracao), Money.fmt(d.valor)]), ['Bruto', '', Money.fmt(bruto)])}
+    <h4>Vales e descontos</h4>
+    ${tabela(['Data', 'Descrição', 'Valor'], descontos.map(d => [br(d.data), `${TIPO_DESC[d.tipo]}: ${esc(d.descricao)}`, '− ' + Money.fmt(d.valor)]), descontos.length ? ['Total', '', '− ' + Money.fmt(totDesc)] : null)}
+    <h4>Resultado</h4>
+    <table><tbody><tr><td>Valor bruto das diárias</td><td class="r">${Money.fmt(bruto)}</td></tr><tr><td>Vales / dívidas</td><td class="r">− ${Money.fmt(totDesc)}</td></tr>
+    <tr class="total"><td>${pagamento ? 'Valor pago' : 'Líquido a receber'}</td><td class="r">${Money.fmt(liquido)}</td></tr></tbody></table>
+    ${devendo ? `<p class="neg">Saldo para o próximo pagamento: ${Money.fmt(devendo)}</p>` : ''}
+    ${pagamento ? `<p class="small">Pago em ${br(pagamento.data)} via ${esc(pagamento.forma)}.</p><p style="margin-top:40px">______________________________<br>${esc(fu.nome)}</p>` : ''}`;
+  const txt = [`*${titulo.toUpperCase()}*`, `Funcionário: ${fu.nome}`, sub, '',
+    `*Dias trabalhados* (${inteiras} inteira(s), ${meias} meia(s))`,
+    ...diarias.map(d => `• ${D.wd(d.data)} ${br(d.data)} — ${fracLabel(d.fracao)} — ${Money.fmt(d.valor)}`),
+    `*Bruto: ${Money.fmt(bruto)}*`, '',
+    '*Vales e descontos*', ...(descontos.length ? descontos.map(d => `• ${br(d.data)} — ${TIPO_DESC[d.tipo]}: ${d.descricao} — ${Money.fmt(d.valor)}`) : ['• Nenhum']),
+    `*Descontos: ${Money.fmt(totDesc)}*`, '',
+    `${Money.fmt(bruto)} − ${Money.fmt(totDesc)} = *${Money.fmt(liquido)}*`,
+    pagamento ? `✅ Pago em ${br(pagamento.data)} via ${pagamento.forma}` : '*Valor líquido a receber*',
+    ...(devendo ? [`Saldo para o próximo pagamento: ${Money.fmt(devendo)}`] : [])].join('\n');
+  return { titulo, html, txt, fone: fu.telefone };
+}
+function repFunc(fid) {
+  const fu = Repo.get('funcionarios', fid), a = Calc.aberto(fid);
+  return montaRep({ titulo: 'Extrato de diárias', sub: `Em aberto até ${br(D.today())}`, fu, diarias: a.diarias, descontos: a.descontos, bruto: a.bruto, totDesc: a.desc, liquido: a.liquido, devendo: a.devendo });
+}
+function repPagamento(pid) {
+  const p = Repo.get('pagamentos', pid), fu = Repo.get('funcionarios', p.funcionarioId) || { nome: '(removido)' };
+  const get = (c, ids) => (ids || []).map(i => Repo.get(c, i)).filter(Boolean).sort((a, b) => a.data.localeCompare(b.data));
+  return montaRep({ titulo: 'Recibo de pagamento', sub: `Dias até ${br(p.ate)}`, fu, diarias: get('diarias', p.diariaIds), descontos: get('descontos', p.descontoIds), bruto: p.bruto, totDesc: p.descontos, liquido: p.liquido, devendo: p.saldoLevado, pagamento: p });
+}
+function repResumo() {
+  const [ini, fim, label] = periodo(F('inicio').p || 'mes');
+  const t = Calc.totais(ini, fim), ch = Calc.cheques(), ap = Calc.aPagar();
+  const html = `<h3 style="margin:0">Resumo financeiro</h3><div class="small muted">${label}${ini ? ` (${br(ini)} a ${br(fim)})` : ''}</div>
+    <table><tbody><tr><td>Vendas de materiais</td><td class="r">${Money.fmt(t.vendas)}</td></tr><tr><td>Cheques compensados</td><td class="r">${Money.fmt(t.cheques)}</td></tr>
+    <tr class="total"><td>Total recebido</td><td class="r">${Money.fmt(t.recebido)}</td></tr><tr><td>Vales entregues</td><td class="r">− ${Money.fmt(t.vales)}</td></tr>
+    <tr><td>Pagamentos à equipe</td><td class="r">− ${Money.fmt(t.pagamentos)}</td></tr><tr><td>A pagar à equipe (hoje)</td><td class="r">− ${Money.fmt(t.aPagar)}</td></tr>
+    <tr class="total"><td>Saldo líquido</td><td class="r">${Money.fmt(t.saldo)}</td></tr></tbody></table>
+    <h4>A pagar por funcionário</h4>${tabela(['Funcionário', 'Diárias', 'Líquido'], ap.map(x => [esc(x.f.nome), qtdFmt(x.qtd), Money.fmt(x.liquido)]))}
+    <p class="small">Cheques aguardando: ${Money.fmt(Money.sum(ch.pend))} (${ch.pend.length}) · Devolvidos: ${Money.fmt(Money.sum(ch.dev))} (${ch.dev.length})</p>`;
+  const txt = [`*RESUMO FINANCEIRO* — ${label}`, '', `Vendas: ${Money.fmt(t.vendas)}`, `Cheques compensados: ${Money.fmt(t.cheques)}`, `*Total recebido: ${Money.fmt(t.recebido)}*`, '',
+    `Vales: ${Money.fmt(t.vales)}`, `Pagamentos: ${Money.fmt(t.pagamentos)}`, `*Total a pagar: ${Money.fmt(t.aPagar)}*`, '', `*Saldo líquido: ${Money.fmt(t.saldo)}*`, '',
+    ...ap.map(x => `• ${x.f.nome}: ${Money.fmt(x.liquido)}`), '', `Cheques aguardando: ${Money.fmt(Money.sum(ch.pend))}`, `Cheques devolvidos: ${Money.fmt(Money.sum(ch.dev))}`].join('\n');
+  return { titulo: 'Resumo financeiro', html, txt };
+}
+function waUrl(r) {
+  let f = String(r.fone || '').replace(/\D/g, '');
+  if (f.length === 10 || f.length === 11) f = '55' + f;
+  if (f.length < 12) f = '';
+  return `https://wa.me/${f}?text=${encodeURIComponent(r.txt)}`;
+}
+function verRelatorio(r) {
+  const s = sheet({ title: r.titulo, body: `<div class="rep">${r.html}</div>`,
+    foot: `<a class="btn wa" href="${esc(waUrl(r))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+      <button class="btn" data-pdf>Gerar PDF</button>${Host.artefato ? '<div class="small muted" style="text-align:center">O PDF baixa como página: ao abrir, escolha “Salvar como PDF”.</div>' : ''}` });
+  s.el.querySelector('[data-pdf]').onclick = () => gerarPdf(r).catch(e => toast(e.message, true));
+}
+async function gerarPdf(r) {
+  const corpo = `<div class="rep">${r.html}<p class="small muted" style="margin-top:24px">Gerado em ${D.now()}</p></div>`;
+  if (!Host.artefato) { $('#printRoot').innerHTML = corpo; window.print(); return; }
+  const css = document.querySelector('style').textContent;
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(r.titulo)}</title><style>${css}
+#printRoot{display:block;max-width:760px;margin:20px auto;padding:0 14px}body{background:#fff}</style></head><body><div id="printRoot">${corpo}</div><script>onload=function(){setTimeout(function(){print()},300)}<\/script></body></html>`;
+  const nome = r.titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + D.today() + '.html';
+  if (await Host.salvarArquivo(nome, html, 'text/html')) toast('Abra o arquivo e escolha “Salvar como PDF”.');
+}
+
+/* =====================================================================
+   9. BACKUP E DADOS DE EXEMPLO
+   ===================================================================== */
+async function exportar() {
+  const ok = await Host.salvarArquivo(`backup-diarias-${D.today()}.json`, JSON.stringify(Repo.exportar(), null, 2), 'application/json');
+  if (!ok) return toast('Backup cancelado.');
+  Repo.meta('ultimoBackup', new Date().toISOString()); toast('Backup exportado.'); render();
+}
+function carregarExemplo() {
+  const t = D.today(), d = n => D.add(t, -n);
+  Repo.transaction(() => Repo.comoExemplo(() => {
+    const joao = Repo.insert('funcionarios', { nome: 'João Pereira (exemplo)', funcao: 'Pedreiro', telefone: '', valorDiaria: 18000, ativo: true });
+    const carlos = Repo.insert('funcionarios', { nome: 'Carlos Souza (exemplo)', funcao: 'Servente', telefone: '', valorDiaria: 12000, ativo: true });
+    const marcos = Repo.insert('funcionarios', { nome: 'Marcos Lima (exemplo)', funcao: 'Eletricista', telefone: '', valorDiaria: 20000, ativo: true });
+    // 3 semanas de ponto (segunda a sábado; sábado é meia diária)
+    for (let n = 20; n >= 0; n--) {
+      const dia = d(n), wd = D.date(dia).getDay(); if (wd === 0) continue;
+      const fr = wd === 6 ? 0.5 : 1;
+      Svc.salvarDiaria({ funcionarioId: joao.id, data: dia, fracao: fr, valorDiaria: 18000 });
+      if (n % 5 !== 2) Svc.salvarDiaria({ funcionarioId: carlos.id, data: dia, fracao: n % 4 === 0 ? 0.5 : fr, valorDiaria: n > 10 ? 11000 : 12000 }); // diária antiga era R$ 110
+      if (n >= 13 && n <= 17 && wd !== 6) Svc.salvarDiaria({ funcionarioId: marcos.id, data: dia, fracao: 1, valorDiaria: 20000 });
+    }
+    Svc.salvarDesconto({ funcionarioId: joao.id, tipo: 'vale', descricao: 'Adiantamento', valor: 30000, data: d(4) });
+    Svc.salvarDesconto({ funcionarioId: carlos.id, tipo: 'vale', descricao: 'Vale para feira', valor: 20000, data: d(6) });
+    Svc.salvarDesconto({ funcionarioId: carlos.id, tipo: 'divida', descricao: 'Martelo quebrado', valor: 4500, data: d(3) });
+    Svc.salvarDesconto({ funcionarioId: marcos.id, tipo: 'vale', descricao: 'Adiantamento grande', valor: 150000, data: d(16) });
+    Svc.pagar({ funcionarioId: joao.id, ate: d(14), data: d(13), forma: 'PIX' });
+    Svc.pagar({ funcionarioId: marcos.id, ate: d(12), data: d(12), forma: 'Dinheiro' }); // descontos > bruto: leva saldo
+    const vd = (material, quantidade, cliente, valor, n, forma, ch) => Svc.salvarVenda({ material, quantidade, cliente, valor, data: d(n), forma, ...(ch || {}) });
+    vd('Areia média', '3 m³', 'Ana Martins', 45000, 18, 'PIX');
+    vd('Cimento CP-II', '20 sacos', 'Roberto Alves', 76000, 12, 'Dinheiro');
+    vd('Tijolo baiano', '1.000 un.', 'Fernanda Costa', 98000, 7, 'Transferência');
+    vd('Brita 1', '2 m³', 'Pedro Santos', 52000, 5, 'Cheque', { chBanco: 'Caixa', chNumero: '004567', chDeposito: d(5), chBomPara: D.add(t, 10) });
+    vd('Sobra de cerâmica', '15 m²', 'Vizinho', 30000, 2, 'Cartão de débito');
+    const c1 = Svc.salvarCheque({ emitente: 'Construtora Silva', banco: 'Banco do Brasil', numero: '000123', valor: 250000, dataDeposito: d(15) });
+    Svc.statusCheque(c1.id, 'compensado', d(13));
+    const c2 = Svc.salvarCheque({ emitente: 'José Ribeiro', banco: 'Itaú', numero: '889900', valor: 60000, dataDeposito: d(10) });
+    Svc.statusCheque(c2.id, 'devolvido', d(8));
+    Svc.salvarCheque({ emitente: 'Mercado Bom Preço', banco: 'Bradesco', numero: '112233', valor: 120000, dataDeposito: d(1) });
+  }));
+  toast('Dados de exemplo carregados.'); location.hash = '#inicio'; render();
+}
+function apagarExemplo() {
+  const exF = new Set(Repo.list('funcionarios').filter(x => x.exemplo).map(x => x.id));
+  if (['diarias', 'descontos', 'pagamentos'].some(c => Repo.list(c).some(x => !x.exemplo && exF.has(x.funcionarioId))))
+    throw new Error('Há lançamentos seus em funcionários de exemplo. Exclua-os antes de apagar os exemplos.');
+  Repo.transaction(() => Repo.COLS.forEach(c => Repo.list(c).forEach(x => x.exemplo && Repo.remove(c, x.id))));
+  toast('Exemplos apagados.'); render();
+}
+
+/* =====================================================================
+   10. NAVEGAÇÃO (rotas pelo #hash) E AÇÕES
+   ===================================================================== */
+function rota() { const h = location.hash.slice(1); if (h.startsWith('func-')) return { v: 'func', id: h.slice(5) }; return { v: TABS.some(t => t[0] === h) ? h : 'inicio' }; }
+function render() {
+  const r = rota();
+  const tab = r.v === 'func' ? 'equipe' : r.v;
+  const titulo = r.v === 'func' ? 'Funcionário' : { inicio: 'Gestão de Diárias', entradas: 'Entradas', equipe: 'Equipe', extrato: 'Extrato', ajustes: 'Ajustes' }[r.v];
+  $('#top').innerHTML = (r.v === 'func' ? `<a class="back" href="#equipe" aria-label="Voltar">${ic('back', 2.4)}</a>` : '') + `<h1>${esc(titulo)}</h1>`;
+  $('#nav').innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}" class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('');
+  const fabs = { inicio: 'menuNovo', entradas: 'menuEntrada', equipe: 'novoDia', func: 'novoDia', extrato: 'menuNovo' };
+  const fab = $('#fab'); fab.hidden = !fabs[r.v]; fab.dataset.act = fabs[r.v] || ''; fab.dataset.id = r.id || ''; fab.innerHTML = ic('plus', 2.4);
+  try { $('#app').innerHTML = { inicio: vInicio, entradas: vEntradas, equipe: vEquipe, extrato: vExtrato, ajustes: vAjustes, func: () => vFunc(r.id) }[r.v](); }
+  catch (e) { console.error(e); $('#app').innerHTML = `<div class="card">Erro ao montar a tela: ${esc(e.message)}</div>`; }
+}
+
+/** Menu rápido de "adicionar" */
+function menuNovo(itens) {
+  const s = sheet({ title: 'Adicionar', body: `<div class="stack">${itens.map(([a, l, i], k) => `<button class="btn" data-k="${k}" style="justify-content:flex-start">${ic(i)} ${l}</button>`).join('')}</div>` });
+  s.el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { s.close(); Promise.resolve().then(() => ACT[itens[+b.dataset.k][0]]()).catch(e => toast(e.message, true)); });
+}
+const precisaEquipe = () => { if (!Repo.list('funcionarios').some(f => f.ativo !== false)) throw new Error('Cadastre um funcionário primeiro (aba Equipe).'); };
+
+const ACT = {
+  periodo(id) { F('inicio').p = id; render(); },
+  aba(id) { F('entradas').aba = id; render(); },
+  verCheques(id) { F('entradas').aba = 'cheques'; F('entradas').st = id; location.hash = '#entradas'; },
+  menuNovo() { menuNovo([['novoDia', 'Marcar dia trabalhado', 'cal'], ['pontoEquipe', 'Ponto do dia (equipe)', 'team'], ['novoDesconto', 'Vale ou dívida', 'minus'], ['novaVenda', 'Venda de materiais', 'box'], ['novoCheque', 'Cheque depositado', 'chk']]); },
+  menuEntrada() { menuNovo([['novaVenda', 'Venda de materiais', 'box'], ['novoCheque', 'Cheque depositado', 'chk']]); },
+  novaVenda() { formVenda(); }, editVenda: formVenda,
+  novoCheque() { formCheque(); }, abrirCheque,
+  novoFunc() { formFunc(); }, editFunc: formFunc,
+  abrirFunc(id) { location.hash = '#func-' + id; window.scrollTo(0, 0); },
+  novoDia(id) { precisaEquipe(); formDia(null, rota().v === 'func' ? rota().id : (id || F('func').ultimo || '')); },
+  pontoEquipe: formPontoEquipe,
+  editDia(id) { const d = Repo.get('diarias', id); if (d.pagamentoId) return travado(d, 'dia'); formDia(id); },
+  novoDesconto(id) { precisaEquipe(); formDesconto(null, id || (rota().v === 'func' ? rota().id : '')); },
+  editDesc(id) {
+    const d = Repo.get('descontos', id);
+    if (d.pagamentoId) return travado(d, 'desconto');
+    if (d.tipo === 'saldo') return confirmar(`Este é o saldo de ${Money.fmt(d.valor)} que ficou do pagamento anterior. Excluir significa perdoar essa diferença.`, { ok: 'Excluir saldo', danger: true }).then(ok => { if (ok) { Repo.remove('descontos', id); toast('Saldo excluído.'); render(); } });
+    formDesconto(id);
+  },
+  pagar(id) { formPagar(id); },
+  abrirPag,
+  repFunc(id) { verRelatorio(repFunc(id)); },
+  repResumo() { verRelatorio(repResumo()); },
+  abrirItem(key) {
+    const [k, id] = key.split(':');
+    if (k === 'venda') return formVenda(id);
+    if (k === 'cheque') return abrirCheque(id);
+    if (k === 'diaria') return ACT.editDia(id);
+    if (k === 'pagamento') return abrirPag(id);
+    return ACT.editDesc(id);
+  },
+  async inativar(id) { if (await confirmar('Inativar este funcionário? O histórico fica guardado e ele some das listas de lançamento.', { ok: 'Inativar' })) { Repo.update('funcionarios', id, { ativo: false }); render(); } },
+  ativar(id) { Repo.update('funcionarios', id, { ativo: true }); toast('Funcionário reativado.'); render(); },
+  async excluirFunc(id) {
+    if (Svc.temHistorico(id)) throw new Error('Funcionário com histórico não pode ser excluído. Use “Inativar”.');
+    if (await confirmar(`Excluir ${nomeFunc(id)}?`, { ok: 'Excluir', danger: true })) { Repo.remove('funcionarios', id); location.hash = '#equipe'; toast('Funcionário excluído.'); }
+  },
+  exportar,
+  importar() { $('#importFile').value = ''; $('#importFile').click(); },
+  adiarBackup() { Repo.meta('adiarBackup', D.add(D.today(), 1)); render(); },
+  async carregarEx() { if (await confirmar('Carregar dados de exemplo? Eles aparecem com “(exemplo)” e podem ser apagados depois.', { ok: 'Carregar' })) carregarExemplo(); },
+  async apagarEx() { if (await confirmar('Apagar todos os dados de exemplo? Seus dados não são afetados.', { ok: 'Apagar exemplos', danger: true })) apagarExemplo(); },
+  async apagarTudo() {
+    if (!(await confirmar('Apagar TODOS os dados? Faça um backup antes.', { ok: 'Continuar', danger: true }))) return;
+    form({ title: 'Confirmação final', fields: [{ name: 'c', label: 'Digite APAGAR para confirmar', required: true }],
+      actions: [{ label: 'Apagar tudo', kind: 'danger', run(v) { if (v.c !== 'APAGAR') throw new Error('Digite APAGAR em maiúsculas.'); Repo.limpar(); toast('Tudo apagado.'); render(); } }] });
+  }
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled || !b.dataset.act) return;
+  const fn = ACT[b.dataset.act]; if (!fn) return;
+  e.preventDefault();
+  Promise.resolve().then(() => fn(b.dataset.id || undefined)).catch(x => { console.error(x); toast(x.message || String(x), true); });
+});
+document.addEventListener('change', e => {
+  const s = e.target.closest('[data-filter]'); if (!s) return;
+  const v = rota().v; F(v === 'func' ? 'func' : v)[s.dataset.filter] = s.value; render();
+});
+$('#importFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const json = JSON.parse(await file.text());
+    const d = json && json.app === 'gestao-diarias' ? json.dados : json;
+    const n = d ? Repo.COLS.reduce((t, c) => t + (Array.isArray(d[c]) ? d[c].length : 0), 0) : 0;
+    if (!(await confirmar(`Importar “${file.name}” com ${n} registro(s)?\n\nTODOS os dados atuais serão substituídos.`, { ok: 'Importar', danger: true }))) return;
+    Repo.importar(json); toast('Backup importado.'); render();
+  } catch (x) { toast(x instanceof SyntaxError ? 'Arquivo inválido.' : x.message, true); }
+});
+addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+render();
+}
+</script>
+</body>
+</html>
